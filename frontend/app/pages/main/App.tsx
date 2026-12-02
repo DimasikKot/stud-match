@@ -18,6 +18,7 @@ import { NotFound } from "@/pages/main/NotFound";
 
 import Students from "@/pages/teacher/Students";
 import Teachers from "@/pages/teacher/Teachers";
+import Skills from "@/pages/teacher/Skills";
 import Distributions from "@/pages/teacher/Distributions";
 import Profile from "@/pages/teacher/Profile";
 
@@ -45,6 +46,7 @@ export function App() {
               <Route path="/distributions" element={<Distributions />} />
               <Route path="/profile" element={<Profile />} />
               <Route element={<AdminRoute />}>
+                <Route path="/skills" element={<Skills />} />
                 <Route path="/files" element={<Files />} />
                 <Route path="/files/zips/:zipId" element={<ZipFiles />} />
                 <Route path="/components" element={<Components />} />

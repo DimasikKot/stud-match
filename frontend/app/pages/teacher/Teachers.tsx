@@ -1,11 +1,7 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-import {
-  createSkill,
-  fetchSkills,
-  type SkillResponse,
-} from "@/shared/api/skills";
+import { fetchSkills, type SkillResponse } from "@/shared/api/skills";
 import {
   deleteUser,
   fetchUsers,
@@ -40,8 +36,6 @@ export default function Teachers() {
   const [showCreateForm, setShowCreateForm] = useState(false);
   const [teacherForm, setTeacherForm] = useState(emptyTeacherForm);
   const [isSaving, setIsSaving] = useState(false);
-
-  const [newSkillName, setNewSkillName] = useState("");
 
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
 
@@ -86,35 +80,6 @@ export default function Teachers() {
       setIsSaving(false);
     }
   };
-
-  const handleAddSkill = async () => {
-    const name = newSkillName.trim();
-    if (!name) {
-      toast.error("Введите название навыка");
-      return;
-    }
-
-    try {
-      const created = await createSkill(name);
-      setSkills((prev) =>
-        [...prev, created].sort((a, b) => a.name.localeCompare(b.name)),
-      );
-      setNewSkillName("");
-      toast.success("Навык добавлен");
-    } catch {
-      // Ошибка уже показана через errorValidate
-    }
-  };
-
-  // const handleDeleteSkill = async (skillId: number) => {
-  //   try {
-  //     await deleteSkill(skillId);
-  //     setSkills((prev) => prev.filter((skill) => skill.id !== skillId));
-  //     toast.success("Навык удалён");
-  //   } catch {
-  //     // Ошибка уже показана через errorValidate
-  //   }
-  // };
 
   const startEdit = (user: UserResponse) => {
     setEditingUser(user);
@@ -161,111 +126,68 @@ export default function Teachers() {
 
   return (
     <PageLayout title="Преподаватели">
-      <TextUI variant="header" className="mb-4">
-        Преподаватели ({users.length})
-      </TextUI>
+      <div className="grid grid-cols-2 items-center justify-between mb-4">
+        <TextUI variant="header">Преподаватели ({users.length})</TextUI>
 
-      {isAdmin && (
-        <>
-          <div className="bg-white border border-gray-300 p-4 mb-6">
-            <div className="grid grid-cols-2 items-center justify-between mb-3">
-              <TextUI variant="subtitle">Словарь навыков</TextUI>
-              <ButtonUI
-                variant="secondary"
-                onClick={() => setShowCreateForm((prev) => !prev)}
-              >
-                {showCreateForm ? "Скрыть форму" : "Добавить преподавателя"}
-              </ButtonUI>
-            </div>
+        {isAdmin && (
+          <ButtonUI
+            variant="secondary"
+            onClick={() => setShowCreateForm((prev) => !prev)}
+            className="w-fit"
+          >
+            {showCreateForm ? "Скрыть форму" : "Добавить преподавателя"}
+          </ButtonUI>
+        )}
+      </div>
 
-            <div className="grid grid-cols-2 gap-2 mb-3">
-              <InputUI
-                value={newSkillName}
-                setValue={setNewSkillName}
-                placeholder="Название навыка"
-                onEnter={handleAddSkill}
-              />
-              <ButtonUI onClick={handleAddSkill} className="w-32 shrink-0">
-                Добавить
-              </ButtonUI>
-            </div>
+      {isAdmin && showCreateForm && (
+        <div className="bg-white border border-gray-300 p-4 mb-6">
+          <TextUI variant="subtitle" className="mb-3">
+            Новый преподаватель
+          </TextUI>
 
-            {/* {skills.length === 0 ? (
-              <TextUI variant="desc">Навыков пока нет</TextUI>
-            ) : (
-              <div className="flex flex-wrap gap-2">
-                {skills.map((skill) => (
-                  <span
-                    key={skill.id}
-                    className="inline-flex items-center gap-1 border border-gray-300 px-2 py-0.5"
-                  >
-                    <TextUI variant="label" span>
-                      {skill.name}
-                    </TextUI>
+          <div className="flex flex-col gap-3 max-w-md">
+            <InputUI
+              value={teacherForm.fullname}
+              onChange={(event) =>
+                setTeacherForm((prev) => ({
+                  ...prev,
+                  fullname: event.target.value,
+                }))
+              }
+              placeholder="ФИО"
+            />
 
-                    <IconUI
-                      name="close"
-                      size="16px"
-                      onClick={() => handleDeleteSkill(skill.id)}
-                      title="Удалить навык"
-                      className="cursor-pointer text-gray-500 hover:text-gray-800"
-                    />
-                  </span>
-                ))}
-              </div>
-            )} */}
+            <InputUI
+              value={teacherForm.email}
+              onChange={(event) =>
+                setTeacherForm((prev) => ({
+                  ...prev,
+                  email: event.target.value,
+                }))
+              }
+              type="email"
+              placeholder="Почта"
+            />
+
+            <InputUI
+              value={teacherForm.password}
+              onChange={(event) =>
+                setTeacherForm((prev) => ({
+                  ...prev,
+                  password: event.target.value,
+                }))
+              }
+              type="password"
+              placeholder="Пароль"
+              onEnter={handleCreateTeacher}
+            />
+
+            <ButtonUI onClick={handleCreateTeacher} disabled={isSaving}>
+              {isSaving ? "Создание..." : "Создать"}
+            </ButtonUI>
           </div>
-
-          {showCreateForm && (
-            <div className="bg-white border border-gray-300 p-4 mb-6">
-              <TextUI variant="subtitle" className="mb-3">
-                Новый преподаватель
-              </TextUI>
-
-              <div className="flex flex-col gap-3 max-w-md">
-                <InputUI
-                  value={teacherForm.fullname}
-                  onChange={(event) =>
-                    setTeacherForm((prev) => ({
-                      ...prev,
-                      fullname: event.target.value,
-                    }))
-                  }
-                  placeholder="ФИО"
-                />
-
-                <InputUI
-                  value={teacherForm.email}
-                  onChange={(event) =>
-                    setTeacherForm((prev) => ({
-                      ...prev,
-                      email: event.target.value,
-                    }))
-                  }
-                  type="email"
-                  placeholder="Почта"
-                />
-
-                <InputUI
-                  value={teacherForm.password}
-                  onChange={(event) =>
-                    setTeacherForm((prev) => ({
-                      ...prev,
-                      password: event.target.value,
-                    }))
-                  }
-                  type="password"
-                  placeholder="Пароль"
-                  onEnter={handleCreateTeacher}
-                />
-
-                <ButtonUI onClick={handleCreateTeacher} disabled={isSaving}>
-                  {isSaving ? "Создание..." : "Создать"}
-                </ButtonUI>
-              </div>
-            </div>
-          )}
-        </>
+        </div>
       )}
 
       {isLoading ? (

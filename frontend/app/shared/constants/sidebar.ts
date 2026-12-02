@@ -19,6 +19,12 @@ export const NAV_ITEMS: {
     icon: "folder_open",
     adminOnly: true,
   }, // + загрузка и удаление для админа
+  {
+    to: "/skills",
+    label: "Навыки в файлах",
+    icon: "psychology",
+    adminOnly: true,
+  },
   { to: "/components", label: "Компоненты", icon: "code", adminOnly: true },
 ];
 
