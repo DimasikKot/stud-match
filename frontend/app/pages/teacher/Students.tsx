@@ -15,6 +15,10 @@ import { StudentDetailsModal } from "@/shared/components/StudentDetailsModal";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
+function hasEmptyProfile(skillsSet?: Record<string, unknown>) {
+  return !skillsSet || Object.keys(skillsSet).length === 0;
+}
+
 export default function Students() {
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -98,13 +102,19 @@ export default function Students() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {students.map((student) => (
-            <StudentCard
-              key={student.id}
-              student={student}
-              onClick={() => openStudent(student.id)}
-            />
-          ))}
+          {[...students]
+            .sort(
+              (a, b) =>
+                Number(hasEmptyProfile(a.skills_set)) -
+                Number(hasEmptyProfile(b.skills_set)),
+            )
+            .map((student) => (
+              <StudentCard
+                key={student.id}
+                student={student}
+                onClick={() => openStudent(student.id)}
+              />
+            ))}
         </div>
       )}
 

@@ -21,7 +21,9 @@ export const StudentCard = ({
           <TextUI
             variant="title"
             title={student.fullname}
-            className="-mt-1 line-clamp-1"
+            className={`-mt-1 line-clamp-1 ${
+              hasEmptyProfile(student.skills_set) ? "text-red-600" : ""
+            }`}
           >
             {student.fullname}
           </TextUI>
@@ -42,3 +44,7 @@ export const StudentCard = ({
     </div>
   );
 };
+
+function hasEmptyProfile(skillsSet?: Record<string, unknown>) {
+  return !skillsSet || Object.keys(skillsSet).length === 0;
+}

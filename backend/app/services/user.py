@@ -11,6 +11,7 @@ from app.services.auth import (
     verify_password,
 )
 from fastapi import HTTPException, status
+from sqlalchemy import case
 from sqlalchemy.orm import Session
 
 from redis import Redis
@@ -36,7 +37,14 @@ def register_user(db: Session, fullname: str, email: str, password: str) -> User
 
 
 def fetch_users(db: Session) -> list[UserDB]:
-    return db.query(UserDB).order_by(UserDB.id).all()
+    return (
+        db.query(UserDB)
+        .order_by(
+            case((UserDB.role == UserRole.ADMIN, 0), else_=1),
+            UserDB.id,
+        )
+        .all()
+    )
 
 
 def fetch_user_by_id(db: Session, user_id: int) -> UserDB:

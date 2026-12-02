@@ -13,7 +13,11 @@ import {
 } from "@/shared/api/distributions";
 import { fetchProjects, type ProjectResponse } from "@/shared/api/projects";
 import { fetchStudents, type StudentResponse } from "@/shared/api/students";
-import { getCurrentUser, type UserResponse } from "@/shared/api/users";
+import {
+  fetchUsers,
+  getCurrentUser,
+  type UserResponse,
+} from "@/shared/api/users";
 import { DistributionDetailsModal } from "@/shared/components/DistributionDetailsModal";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
@@ -136,6 +140,7 @@ function formatResult(result: DistributionResponse["result_set"]): string {
 
 export default function Distributions() {
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
+  const [users, setUsers] = useState<UserResponse[]>([]);
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
   const [distributions, setDistributions] = useState<DistributionResponse[]>(
@@ -163,18 +168,24 @@ export default function Distributions() {
         const user = await getCurrentUser();
         if (!active) return;
 
-        const [studentsResponse, projectsResponse, distributionsResponse] =
-          await Promise.all([
-            fetchStudents(),
-            fetchProjects(),
-            fetchDistributions(),
-          ]);
+        const [
+          studentsResponse,
+          projectsResponse,
+          distributionsResponse,
+          usersResponse,
+        ] = await Promise.all([
+          fetchStudents(),
+          fetchProjects(),
+          fetchDistributions(),
+          fetchUsers(),
+        ]);
 
         if (!active) return;
         setCurrentUser(user);
         setStudents(studentsResponse.data);
         setProjects(projectsResponse.data);
         setDistributions(distributionsResponse.data);
+        setUsers(usersResponse.data);
       } catch {
         if (active) setHasError(true);
       } finally {
@@ -213,21 +224,18 @@ export default function Distributions() {
       skills_set: project.skills_set,
     })),
   );
-  const teacherOptions = sortOptions([
-    ...(currentUser
-      ? [
-          {
-            id: currentUser.id,
-            label: currentUser.fullname,
-            hasEmptyProfile: hasEmptySkills(currentUser.skills_set),
-            skills_set: currentUser.skills_set,
-          },
-        ]
-      : []),
-    ...form.teacherIds
-      .filter((id) => id !== currentUser?.id)
-      .map((id) => ({ id, label: `ID ${id}` })),
-  ]);
+  const toTeacherOption = (user: UserResponse): SelectionOption => ({
+    id: user.id,
+    label: user.fullname,
+    hasEmptyProfile: hasEmptySkills(user.skills_set),
+    skills_set: user.skills_set,
+  });
+  const teacherOptions = [
+    ...users.filter((user) => user.role === "admin").map(toTeacherOption),
+    ...sortOptions(
+      users.filter((user) => user.role !== "admin").map(toTeacherOption),
+    ),
+  ];
 
   const openCreateForm = () => {
     setEditingDistribution(null);

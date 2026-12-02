@@ -107,7 +107,9 @@ def register(user_in: UserRequest, db: Session = Depends(get_db)):
     return UserResponse.model_validate(user)
 
 
-@router.get("/", response_model=UserListResponse, dependencies=[Depends(require_admin)])
+@router.get(
+    "/", response_model=UserListResponse, dependencies=[Depends(get_current_user)]
+)
 def list_users(db: Session = Depends(get_db)):
     users = user_service.fetch_users(db)
     return UserListResponse(data=[UserResponse.model_validate(u) for u in users])

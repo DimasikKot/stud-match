@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router-dom";
 import toast from "react-hot-toast";
 
 import type { StudentDetailResponse } from "@/shared/api/students";
@@ -21,8 +20,6 @@ export const StudentDetailsModal = ({
   onClose: () => void;
   onChanged?: () => void;
 }) => {
-  const navigate = useNavigate();
-
   const handleDeleteFile = async (fileId: number) => {
     try {
       await deleteFile(fileId);
@@ -110,9 +107,6 @@ export const StudentDetailsModal = ({
                         }
                         onDownloadClick={() =>
                           window.open(fileDownloadUrl(file.id), "_blank")
-                        }
-                        onEditClick={() =>
-                          navigate(`/files/zips/${file.zip_id}`)
                         }
                         onDeleteClick={() => handleDeleteFile(file.id)}
                       />
