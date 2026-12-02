@@ -50,12 +50,14 @@ def update_student_by_id(
     return student_db
 
 
-_PROFILE_FILE_STATUSES = {FileStatus.EXTRACTED}
+_PROFILE_FILE_STATUSES = {
+    FileStatus.EXTRACTED,
+    FileStatus.APPLIED,
+    FileStatus.DELETED_FROM_RUSTFS,
+}
 
 
-def _skill_value(raw_value: Any) -> float | None:
-    if isinstance(raw_value, dict):
-        raw_value = raw_value.get("value")
+def _bounded_float(raw_value: Any) -> float | None:
     if isinstance(raw_value, bool):
         return None
     if isinstance(raw_value, str):
@@ -70,6 +72,21 @@ def _skill_value(raw_value: Any) -> float | None:
     if not math.isfinite(value):
         return None
     return min(1.0, max(0.0, value))
+
+
+def _skill_value(raw_value: Any) -> float | None:
+    confidence = 1.0
+    if isinstance(raw_value, dict):
+        confidence_value = _bounded_float(raw_value.get("confidence", 1.0))
+        raw_value = raw_value.get("value")
+        if confidence_value is None:
+            return None
+        confidence = confidence_value
+
+    value = _bounded_float(raw_value)
+    if value is None:
+        return None
+    return round(value * (confidence**2), 2)
 
 
 def _student_skills(student_db: StudentDB) -> dict[str, float]:
@@ -108,7 +125,6 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
     return dict(sorted(skills.items()))
 
 
-# 1
 def create_student_profiles_in_db(db: Session) -> None:
     students = (
         db.query(StudentDB)
