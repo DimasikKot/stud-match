@@ -41,6 +41,15 @@ class GetEchoResponse(BaseModel):
     detail: str
 
 
+class SyncSkillsResponse(BaseModel):
+    success: bool
+    detail: str
+    objects_count: int
+    skills_count: int
+    deleted_count: int
+    deleted_skills: list[str]
+
+
 @router.get("/", response_model=SkillListResponse)
 def get_skills(
     db: Session = Depends(get_db),
@@ -49,6 +58,22 @@ def get_skills(
     skills = skill_service.fetch_skills(db)
     return SkillListResponse(
         data=[SkillResponse.model_validate(skill) for skill in skills]
+    )
+
+
+@router.post("/sync", response_model=SyncSkillsResponse)
+def sync_skills(
+    db: Session = Depends(get_db),
+    _: UserDB = Depends(require_admin),
+):
+    result = skill_service.sync_skills_with_extracted_objects(db)
+    return SyncSkillsResponse(
+        success=True,
+        detail="Навыки синхронизированы с EXTRACTED объектами",
+        objects_count=result["objects_count"],
+        skills_count=result["skills_count"],
+        deleted_count=result["deleted_count"],
+        deleted_skills=result["deleted_skills"],
     )
 
 

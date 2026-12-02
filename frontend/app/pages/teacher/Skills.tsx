@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
   createSkill,
   fetchSkills,
+  syncSkills,
   type SkillResponse,
 } from "@/shared/api/skills";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
@@ -17,6 +18,7 @@ export default function Skills() {
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [isSyncing, setIsSyncing] = useState(false);
 
   useEffect(() => {
     fetchSkills()
@@ -47,12 +49,48 @@ export default function Skills() {
     }
   };
 
+  const handleSyncSkills = async () => {
+    if (!window.confirm("Удалить навыки, которых нет в извлечённых файлах?")) {
+      return;
+    }
+
+    setIsSyncing(true);
+    try {
+      const result = await syncSkills();
+      const response = await fetchSkills();
+      setSkills(response.data);
+      toast.success(
+        result.deleted_count > 0
+          ? `Удалено навыков: ${result.deleted_count}`
+          : "Все навыки актуальны",
+      );
+    } catch {
+      // Ошибка уже показана через errorValidate
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
   return (
     <PageLayout title="Навыки">
       <div className="bg-white border border-gray-300 p-4 mb-6">
-        <div className="grid grid-cols-2 items-center justify-between mb-3">
-          <TextUI variant="subtitle">Добавить навык</TextUI>
-          <TextUI variant="desc">Всего: {skills.length}</TextUI>
+        <div className="grid grid-cols-2 items-center justify-between mb-3 gap-2">
+          <div className="flex flex-row justify-between">
+            <TextUI variant="subtitle">Добавить навык</TextUI>
+
+            <TextUI variant="desc" className="mt-2">
+              Всего: {skills.length}
+            </TextUI>
+          </div>
+
+          <ButtonUI
+            variant="primary"
+            onClick={handleSyncSkills}
+            disabled={isSaving || isSyncing}
+            className="w-fit"
+          >
+            {isSyncing ? "Синхронизация..." : "Удалить несуществующие"}
+          </ButtonUI>
         </div>
 
         <div className="grid grid-cols-2 gap-2">
@@ -61,11 +99,12 @@ export default function Skills() {
             setValue={setNewSkillName}
             placeholder="Название навыка"
             onEnter={handleAddSkill}
-            disabled={isSaving}
+            disabled={isSaving || isSyncing}
           />
+
           <ButtonUI
             onClick={handleAddSkill}
-            disabled={isSaving}
+            disabled={isSaving || isSyncing}
             className="w-32 shrink-0"
           >
             {isSaving ? "Добавление..." : "Добавить"}

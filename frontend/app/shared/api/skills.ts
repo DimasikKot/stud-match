@@ -29,6 +29,25 @@ export const createSkill = async (name: string): Promise<SkillResponse> => {
   }
 };
 
+export interface SyncSkillsResponse {
+  success: boolean;
+  detail: string;
+  objects_count: number;
+  skills_count: number;
+  deleted_count: number;
+  deleted_skills: string[];
+}
+
+export const syncSkills = async (): Promise<SyncSkillsResponse> => {
+  try {
+    const { data } = await api.post<SyncSkillsResponse>("/skills/sync");
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
 export const deleteSkill = async (skillId: number): Promise<void> => {
   try {
     await api.delete(`/skills/${skillId}`);
