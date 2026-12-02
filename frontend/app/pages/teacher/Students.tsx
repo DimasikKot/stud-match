@@ -75,7 +75,11 @@ export default function Students() {
   return (
     <PageLayout title="Студенты">
       <div className="mb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <TextUI variant="header">Студенты ({students.length})</TextUI>
+        <TextUI variant="header">
+          Студенты (
+          {students.filter((s) => !hasEmptyProfile(s.skills_set)).length}/
+          {students.length})
+        </TextUI>
 
         {isAdmin && (
           <ButtonUI

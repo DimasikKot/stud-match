@@ -32,6 +32,7 @@ type SelectionOption = {
   id: number;
   label: string;
   hasEmptyProfile?: boolean;
+  isMissing?: boolean;
   skills_set?: Record<string, unknown>;
 };
 
@@ -98,7 +99,11 @@ function SelectionList({
                 value={selectedIds.includes(option.id)}
                 title={option.label}
                 onClick={() => onToggle(option)}
-                className={option.hasEmptyProfile ? "text-red-600" : undefined}
+                className={
+                  option.hasEmptyProfile || option.isMissing
+                    ? "text-red-600"
+                    : undefined
+                }
               />
             </TooltipUI>
           ))
@@ -178,21 +183,39 @@ export default function Distributions() {
     ...options.filter((option) => option.hasEmptyProfile),
   ];
 
-  const studentOptions = sortOptions(
-    students.map((student) => ({
-      id: student.id,
-      label: student.fullname,
-      hasEmptyProfile: hasEmptySkills(student.skills_set),
-      skills_set: student.skills_set,
-    })),
+  const withMissingOptions = (
+    options: SelectionOption[],
+    selectedIds: number[],
+  ) => {
+    if (!editingDistribution) return options;
+    const knownIds = new Set(options.map((option) => option.id));
+    const missingOptions = selectedIds
+      .filter((id) => !knownIds.has(id))
+      .map((id) => ({ id, label: `ID: ${id}`, isMissing: true }));
+    return [...options, ...missingOptions];
+  };
+
+  const studentOptions = withMissingOptions(
+    sortOptions(
+      students.map((student) => ({
+        id: student.id,
+        label: student.fullname,
+        hasEmptyProfile: hasEmptySkills(student.skills_set),
+        skills_set: student.skills_set,
+      })),
+    ),
+    editingDistribution?.selected_student_ids ?? [],
   );
-  const projectOptions = sortOptions(
-    projects.map((project) => ({
-      id: project.id,
-      label: project.name,
-      hasEmptyProfile: hasEmptySkills(project.skills_set),
-      skills_set: project.skills_set,
-    })),
+  const projectOptions = withMissingOptions(
+    sortOptions(
+      projects.map((project) => ({
+        id: project.id,
+        label: project.name,
+        hasEmptyProfile: hasEmptySkills(project.skills_set),
+        skills_set: project.skills_set,
+      })),
+    ),
+    editingDistribution?.selected_project_ids ?? [],
   );
   const toTeacherOption = (user: UserResponse): SelectionOption => ({
     id: user.id,
@@ -200,12 +223,15 @@ export default function Distributions() {
     hasEmptyProfile: hasEmptySkills(user.skills_set),
     skills_set: user.skills_set,
   });
-  const teacherOptions = [
-    ...users.filter((user) => user.role === "admin").map(toTeacherOption),
-    ...sortOptions(
-      users.filter((user) => user.role !== "admin").map(toTeacherOption),
-    ),
-  ];
+  const teacherOptions = withMissingOptions(
+    [
+      ...users.filter((user) => user.role === "admin").map(toTeacherOption),
+      ...sortOptions(
+        users.filter((user) => user.role !== "admin").map(toTeacherOption),
+      ),
+    ],
+    editingDistribution?.selected_teacher_ids ?? [],
+  );
 
   const openCreateForm = () => {
     setEditingDistribution(null);
@@ -236,7 +262,9 @@ export default function Distributions() {
   };
 
   const selectableIds = (options: SelectionOption[]) =>
-    options.filter((option) => !option.hasEmptyProfile).map((o) => o.id);
+    options
+      .filter((option) => !option.hasEmptyProfile && !option.isMissing)
+      .map((o) => o.id);
 
   const toggleId = (key: SelectionKey, id: number) => {
     setForm((prev) => {
@@ -251,10 +279,15 @@ export default function Distributions() {
   };
 
   const toggleAllIds = (key: SelectionKey, ids: number[]) => {
-    setForm((prev) => ({
-      ...prev,
-      [key]: prev[key].length === ids.length ? [] : ids,
-    }));
+    setForm((prev) => {
+      const allSelected = ids.every((id) => prev[key].includes(id));
+      return {
+        ...prev,
+        [key]: allSelected
+          ? prev[key].filter((id) => !ids.includes(id))
+          : [...new Set([...prev[key], ...ids])],
+      };
+    });
   };
 
   const handleSave = async () => {

@@ -19,7 +19,7 @@ export const StudentCard = ({
       <div className="flex flex-row justify-between gap-4">
         <div className="flex flex-1 min-w-0 max-h-12 flex-row items-center gap-2">
           <TextUI
-            variant="subtitleL"
+            variant="normal"
             title={student.fullname}
             className={`mt-1 line-clamp-1 ${
               hasEmptyProfile(student.skills_set) ? "text-red-600" : ""
