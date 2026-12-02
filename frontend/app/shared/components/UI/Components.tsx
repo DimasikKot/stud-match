@@ -72,7 +72,13 @@ export function Components() {
         <TextUI variant="subtitle">
           Пример текста - subtitle (подзаголовок)
         </TextUI>
+        <TextUI variant="subtitleL">
+          Пример текста - subtitleL (подзаголовок light)
+        </TextUI>
         <TextUI variant="title">Пример текста - title (заголовок)</TextUI>
+        <TextUI variant="titleL">
+          Пример текста - titleL (заголовок light)
+        </TextUI>
         <TextUI variant="header">
           Пример текста - header (большой заголовок)
         </TextUI>
