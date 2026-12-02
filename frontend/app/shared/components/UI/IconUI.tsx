@@ -13,7 +13,7 @@ export const IconUI = ({
   onClick?: () => void;
   title?: string;
 }) => {
-  const className = `material-icons select-none ${color}`;
+  const className = `material-icons select-none overflow-clip ${color}`;
 
   return onClick ? (
     <button
