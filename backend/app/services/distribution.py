@@ -294,6 +294,46 @@ def run_distribution(
     return distribution
 
 
+def fetch_distribution_entities(
+    db: Session,
+    distribution_id: int,
+) -> dict[str, list[dict[str, Any]]]:
+    """Отдаёт сущности распределения с их skills_set для воркера."""
+    distribution = db.get(DistributionDB, distribution_id)
+    if distribution is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Распределение не найдено",
+        )
+
+    def by_selected_ids(model, ids: list[int], name_attr: str):
+        order = {entity_id: pos for pos, entity_id in enumerate(ids or [])}
+        if not order:
+            return []
+        rows = db.query(model).filter(model.id.in_(list(order))).all()
+        rows.sort(key=lambda row: order[row.id])
+        return [
+            {
+                "id": row.id,
+                "name": getattr(row, name_attr),
+                "skills_set": row.skills_set or {},
+            }
+            for row in rows
+        ]
+
+    return {
+        "students": by_selected_ids(
+            StudentDB, distribution.selected_student_ids, "fullname"
+        ),
+        "teachers": by_selected_ids(
+            UserDB, distribution.selected_teacher_ids, "fullname"
+        ),
+        "projects": by_selected_ids(
+            ProjectDB, distribution.selected_project_ids, "name"
+        ),
+    }
+
+
 def apply_distribution_result(payload: dict) -> bool:
     """Применяет результат от воркера distribution к базе данных."""
     db = SessionLocal()

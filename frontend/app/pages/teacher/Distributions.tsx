@@ -4,6 +4,7 @@ import toast from "react-hot-toast";
 import {
   createDistribution,
   deleteDistribution,
+  fetchDistribution,
   fetchDistributions,
   runDistribution,
   updateDistribution,
@@ -13,6 +14,7 @@ import {
 import { fetchProjects, type ProjectResponse } from "@/shared/api/projects";
 import { fetchStudents, type StudentResponse } from "@/shared/api/students";
 import { getCurrentUser, type UserResponse } from "@/shared/api/users";
+import { DistributionDetailsModal } from "@/shared/components/DistributionDetailsModal";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
@@ -148,6 +150,10 @@ export default function Distributions() {
   const [form, setForm] = useState<DistributionForm>(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
   const [runningId, setRunningId] = useState<number | null>(null);
+  const [viewingDistribution, setViewingDistribution] =
+    useState<DistributionResponse | null>(null);
+  const [isViewLoading, setIsViewLoading] = useState(false);
+  const [hasViewError, setHasViewError] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -338,6 +344,23 @@ export default function Distributions() {
     }
   };
 
+  const handleView = async (distribution: DistributionResponse) => {
+    setViewingDistribution(distribution);
+    setIsViewLoading(true);
+    setHasViewError(false);
+    try {
+      const fresh = await fetchDistribution(distribution.id);
+      setViewingDistribution(fresh);
+      setDistributions((prev) =>
+        prev.map((item) => (item.id === fresh.id ? fresh : item)),
+      );
+    } catch {
+      setHasViewError(true);
+    } finally {
+      setIsViewLoading(false);
+    }
+  };
+
   const handleRun = async (distribution: DistributionResponse) => {
     setRunningId(distribution.id);
     try {
@@ -502,6 +525,13 @@ export default function Distributions() {
 
                   <ButtonUI
                     variant="link"
+                    onClick={() => handleView(distribution)}
+                  >
+                    Просмотр
+                  </ButtonUI>
+
+                  <ButtonUI
+                    variant="link"
                     onClick={() => handleDelete(distribution)}
                     className="text-red-600 hover:text-red-800"
                   >
@@ -524,6 +554,18 @@ export default function Distributions() {
             </div>
           ))}
         </div>
+      )}
+
+      {viewingDistribution && (
+        <DistributionDetailsModal
+          distribution={viewingDistribution}
+          isLoading={isViewLoading}
+          hasError={hasViewError}
+          onClose={() => {
+            setViewingDistribution(null);
+            setHasViewError(false);
+          }}
+        />
       )}
     </PageLayout>
   );

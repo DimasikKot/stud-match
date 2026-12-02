@@ -1,7 +1,7 @@
 import json
 import ssl
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.config import settings
 from app.extract import SkippedFile, extract_text, limit_chunks, split_chunks
@@ -34,7 +34,10 @@ def _result(rustfs_object_id: int, status: str, feature_set: dict) -> dict:
         rustfs_object_id=rustfs_object_id,
         status=status,
         feature_set=feature_set,
-        model_version=MODEL_VERSION,
+        model_version=(
+            f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')}"
+            f" {MODEL_VERSION}"
+        ),
     ).__dict__
 
 

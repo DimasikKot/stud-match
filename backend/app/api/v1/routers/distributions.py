@@ -164,6 +164,41 @@ async def delete_distribution(
     return MessageResponse(detail="Распределение успешно удалено!", success=True)
 
 
+internal_router: APIRouter = APIRouter(
+    prefix="/internal/distributions", tags=["Internal"]
+)
+
+
+class DistributionEntityResponse(BaseModel):
+    id: int
+    name: str
+    skills_set: dict[str, Any]
+
+
+class DistributionEntitiesResponse(BaseModel):
+    students: list[DistributionEntityResponse]
+    teachers: list[DistributionEntityResponse]
+    projects: list[DistributionEntityResponse]
+
+
+@internal_router.get(
+    "/{distribution_id}/entities",
+    response_model=DistributionEntitiesResponse,
+)
+async def get_distribution_entities(
+    distribution_id: int,
+    db: Session = Depends(get_db),
+):
+    """Отдаёт сущности распределения с их skills_set.
+
+    Используется воркером distribution для расчёта,
+    без cookie-авторизации."""
+    entities = distribution_service.fetch_distribution_entities(
+        db=db, distribution_id=distribution_id
+    )
+    return DistributionEntitiesResponse(**entities)
+
+
 @router.post("/{distribution_id}/run", response_model=DistributionResponse)
 async def run_distribution(
     distribution_id: int,

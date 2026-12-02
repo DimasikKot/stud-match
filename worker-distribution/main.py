@@ -5,7 +5,6 @@ import time
 from contextlib import asynccontextmanager
 
 from app.config import settings
-from app.llm import is_loaded, load_model, unload_model
 from app.task import task
 from fastapi import FastAPI
 
@@ -27,7 +26,7 @@ def _ssl_context() -> ssl.SSLContext:
         context.check_hostname = settings.KAFKA_SSL_CHECK_HOSTNAME
         return context
 
-    # Самоподписанный сертификат без CA - поведение как раньше (только для локальной разработки)
+    # Самоподписанный сертификат без CA, только для локальной разработки
     context = ssl.create_default_context()
     context.check_hostname = False
     context.verify_mode = ssl.CERT_NONE
@@ -60,17 +59,15 @@ state: dict = {}
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    load_model()
     state["queue_thread"] = threading.Thread(
-        target=kafka_loop, daemon=True, name="features-kafka"
+        target=kafka_loop, daemon=True, name="distribution-kafka"
     )
     state["queue_thread"].start()
     yield
     state.clear()
-    unload_model()
 
 
-app = FastAPI(title="sm-features-worker", lifespan=lifespan)
+app = FastAPI(title="sm-distribution-worker", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -78,8 +75,6 @@ def health():
     queue_thread = state.get("queue_thread")
     return {
         "status": "ok",
-        "model": settings.LLM_MODEL_NAME,
-        "loaded": is_loaded(),
         "consumer": bool(queue_thread and queue_thread.is_alive()),
     }
 
@@ -90,7 +85,7 @@ def kafka_loop():
         **_kafka_kwargs(),
     )
     print(
-        f"[features] kafka {settings.KAFKA_TASKS_TOPIC} -> {settings.KAFKA_RESULTS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
+        f"[distribution] kafka {settings.KAFKA_TASKS_TOPIC} -> {settings.KAFKA_RESULTS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
         flush=True,
     )
     while True:
@@ -107,22 +102,18 @@ def kafka_loop():
             )
             for message in consumer:
                 value = message.value
-                if (
-                    not isinstance(value, dict)
-                    or "rustfs_object_id" not in value
-                    or "extension" not in value
-                ):
-                    print(f"[features] skip malformed task: {value!r}", flush=True)
+                if not isinstance(value, dict) or "distribution_id" not in value:
+                    print(f"[distribution] skip malformed task: {value!r}", flush=True)
                     consumer.commit()
                     continue
                 if not task(producer, value):
                     raise RuntimeError(
-                        f"[features] task {value.get('rustfs_object_id')}: "
+                        f"[distribution] task {value.get('distribution_id')}: "
                         f"результат не отправлен, оффсет не коммитим"
                     )
                 consumer.commit()
         except Exception as exc:
-            print(f"[features] kafka error: {exc}", flush=True)
+            print(f"[distribution] kafka error: {exc}", flush=True)
             time.sleep(5)
         finally:
             if consumer is not None:

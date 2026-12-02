@@ -50,3 +50,4 @@ kafka/auth.conf
 postgres/stud-match DB.dbdiagram
 worker-features-mbart/model_rar/
 worker-features-mbart/model_unarchived/
+scripts/
