@@ -104,23 +104,33 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
         file_skills = (
             feature_set.get("skills") if isinstance(feature_set, dict) else None
         )
-        if not isinstance(file_skills, dict):
-            print(f"rustfs_object: {rustfs_object.feature_set} skills is not dict")
+        if isinstance(file_skills, dict):
+            skill_items = [file_skills]
+        elif isinstance(file_skills, list):
+            skill_items = [item for item in file_skills if isinstance(item, dict)]
+        else:
+            skill_items = []
+
+        if not skill_items:
+            print(f"rustfs_object: {rustfs_object.feature_set} skills has no dicts")
             continue
 
-        for raw_name, raw_skill in file_skills.items():
-            if not isinstance(raw_name, str):
-                print(
-                    f"rustfs_object: {rustfs_object.feature_set} skill name is not str"
-                )
-                continue
-            name = " ".join(raw_name.split())[:64]
-            value = _skill_value(raw_skill)
-            if not name or value is None:
-                print(f"rustfs_object: {rustfs_object.feature_set} skill value is None")
-                continue
-            if value > skills.get(name, -1.0):
-                skills[name] = value
+        for file_skills_dict in skill_items:
+            for raw_name, raw_skill in file_skills_dict.items():
+                if not isinstance(raw_name, str):
+                    print(
+                        f"rustfs_object: {rustfs_object.feature_set} skill name is not str"
+                    )
+                    continue
+                name = " ".join(raw_name.split())[:64]
+                value = _skill_value(raw_skill)
+                if not name or value is None:
+                    print(
+                        f"rustfs_object: {rustfs_object.feature_set} skill value is None"
+                    )
+                    continue
+                if value > skills.get(name, -1.0):
+                    skills[name] = value
 
     return dict(sorted(skills.items()))
 
