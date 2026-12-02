@@ -53,12 +53,15 @@ def fetch_rustfs_objects(
 ) -> list[RustfsObjectDB]:
     if db is None:
         db = SessionLocal()
-    query = db.query(RustfsObjectDB).options(selectinload(RustfsObjectDB.files))
+    query = (
+        db.query(RustfsObjectDB)
+        .order_by(RustfsObjectDB.extension)
+        .order_by(RustfsObjectDB.model_version.desc())
+        .options(selectinload(RustfsObjectDB.files))
+    )
 
     if status is not None:
-        query = query.filter(RustfsObjectDB.status == status).order_by(
-            RustfsObjectDB.model_version.desc()
-        )
+        query = query.filter(RustfsObjectDB.status == status)
     return query.all()
 
 
