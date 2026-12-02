@@ -55,7 +55,6 @@ def fetch_rustfs_objects(
         db = SessionLocal()
     query = (
         db.query(RustfsObjectDB)
-        .order_by(RustfsObjectDB.extension)
         .order_by(RustfsObjectDB.model_version.desc())
         .options(selectinload(RustfsObjectDB.files))
     )

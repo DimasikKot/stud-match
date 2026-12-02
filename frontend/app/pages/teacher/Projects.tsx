@@ -9,29 +9,14 @@ import {
   fetchProjects,
   updateProject,
   type ProjectDetailResponse,
+  type ProjectRequest,
   type ProjectResponse,
 } from "@/shared/api/projects";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
+import { ProjectCard } from "@/shared/components/ProjectCard";
+import { ProjectFormCard } from "@/shared/components/ProjectFormCard";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
-import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
-import { SkillsPicker } from "@/shared/components/SkillsPicker";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
-
-const emptyForm = {
-  name: "",
-  description: "",
-  minStudents: "",
-  maxStudents: "",
-  skillLevels: {} as Record<string, number>,
-};
-
-const parseStudents = (value: string): number | null => {
-  const trimmed = value.trim();
-  if (!trimmed) return null;
-  const parsed = Number.parseInt(trimmed, 10);
-  return Number.isNaN(parsed) ? null : parsed;
-};
 
 export function Projects() {
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
@@ -42,7 +27,6 @@ export function Projects() {
   const [showForm, setShowForm] = useState(false);
   const [editingProject, setEditingProject] =
     useState<ProjectDetailResponse | null>(null);
-  const [form, setForm] = useState(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
@@ -63,61 +47,20 @@ export function Projects() {
 
   const openCreateForm = () => {
     setEditingProject(null);
-    setForm(emptyForm);
     setShowForm(true);
   };
 
   const openEditForm = async (project: ProjectResponse) => {
     try {
       const detail = await fetchProject(project.id);
-      const constraints = detail.constraints_set ?? {};
       setEditingProject(detail);
-      setForm({
-        name: detail.name,
-        description: detail.description,
-        minStudents:
-          typeof constraints.min_students === "number"
-            ? String(constraints.min_students)
-            : "",
-        maxStudents:
-          typeof constraints.max_students === "number"
-            ? String(constraints.max_students)
-            : "",
-        skillLevels: skillsSetToLevels(detail.skills_set),
-      });
       setShowForm(true);
     } catch {
       // Ошибка уже показана через errorValidate
     }
   };
 
-  const handleSave = async () => {
-    if (!form.name.trim() || !form.description.trim()) {
-      toast.error("Заполните название и описание");
-      return;
-    }
-
-    const minStudents = parseStudents(form.minStudents);
-    const maxStudents = parseStudents(form.maxStudents);
-    if (
-      minStudents !== null &&
-      maxStudents !== null &&
-      minStudents > maxStudents
-    ) {
-      toast.error("Минимум студентов не может быть больше максимума");
-      return;
-    }
-
-    const payload = {
-      name: form.name.trim(),
-      description: form.description.trim(),
-      constraints_set: {
-        min_students: minStudents,
-        max_students: maxStudents,
-      },
-      skills_set: form.skillLevels,
-    };
-
+  const handleSave = async (payload: ProjectRequest) => {
     setIsSaving(true);
     try {
       if (editingProject) {
@@ -127,7 +70,6 @@ export function Projects() {
         await createProject(payload);
         toast.success("Проект создан");
       }
-      setForm(emptyForm);
       setEditingProject(null);
       setShowForm(false);
       await reloadProjects();
@@ -157,100 +99,17 @@ export function Projects() {
       </div>
 
       {showForm && (
-        <div className="bg-white border border-gray-300 p-4 mb-6">
-          <TextUI variant="subtitle" className="mb-3">
-            {editingProject ? "Редактирование проекта" : "Новый проект"}
-          </TextUI>
-
-          <div className="flex flex-col gap-3 max-w-xl">
-            <InputUI
-              value={form.name}
-              onChange={(event) =>
-                setForm((prev) => ({ ...prev, name: event.target.value }))
-              }
-              placeholder="Название проекта"
-            />
-
-            <InputUI
-              value={form.description}
-              onChange={(event) =>
-                setForm((prev) => ({
-                  ...prev,
-                  description: event.target.value,
-                }))
-              }
-              isArea
-              rows={3}
-              placeholder="Описание проекта"
-            />
-
-            <div className="flex gap-3">
-              <div className="flex-1">
-                <TextUI variant="label">Минимум студентов</TextUI>
-
-                <InputUI
-                  value={form.minStudents}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      minStudents: event.target.value,
-                    }))
-                  }
-                  placeholder="Не задано"
-                />
-              </div>
-
-              <div className="flex-1">
-                <TextUI variant="label">Максимум студентов</TextUI>
-
-                <InputUI
-                  value={form.maxStudents}
-                  onChange={(event) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      maxStudents: event.target.value,
-                    }))
-                  }
-                  placeholder="Не задано"
-                />
-              </div>
-            </div>
-
-            <div>
-              <TextUI variant="label">Навыки</TextUI>
-
-              <SkillsPicker
-                skills={skills}
-                value={form.skillLevels}
-                onChange={(levels) =>
-                  setForm((prev) => ({ ...prev, skillLevels: levels }))
-                }
-              />
-            </div>
-
-            <div className="flex gap-2">
-              <ButtonUI
-                onClick={handleSave}
-                disabled={isSaving}
-                className="flex-1"
-              >
-                {isSaving ? "Сохранение..." : "Сохранить"}
-              </ButtonUI>
-
-              <ButtonUI
-                variant="secondary"
-                onClick={() => {
-                  setShowForm(false);
-                  setEditingProject(null);
-                  setForm(emptyForm);
-                }}
-                className="flex-1"
-              >
-                Отмена
-              </ButtonUI>
-            </div>
-          </div>
-        </div>
+        <ProjectFormCard
+          key={editingProject?.id ?? "new"}
+          project={editingProject}
+          skills={skills}
+          isSaving={isSaving}
+          onSave={handleSave}
+          onCancel={() => {
+            setShowForm(false);
+            setEditingProject(null);
+          }}
+        />
       )}
 
       {isLoading ? (
@@ -268,36 +127,12 @@ export function Projects() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {projects.map((project) => (
-            <div
+            <ProjectCard
               key={project.id}
-              className="bg-white border border-gray-300 p-4"
-            >
-              <TextUI variant="normal" title={project.name}>
-                <span className="line-clamp-1">{project.name}</span>
-              </TextUI>
-
-              <TextUI variant="desc" className="mt-1 line-clamp-3">
-                {project.description}
-              </TextUI>
-
-              <TextUI variant="desc" className="mt-1">
-                Обновлён:{" "}
-                {new Date(project.updated_at).toLocaleDateString("ru-RU")}
-              </TextUI>
-
-              <div className="flex gap-1 justify-between mt-2">
-                <ButtonUI variant="link" onClick={() => openEditForm(project)}>
-                  Изменить
-                </ButtonUI>
-
-                <ButtonUI
-                  variant="link"
-                  onClick={() => handleDelete(project.id)}
-                >
-                  Удалить
-                </ButtonUI>
-              </div>
-            </div>
+              project={project}
+              onEdit={openEditForm}
+              onDelete={handleDelete}
+            />
           ))}
         </div>
       )}

@@ -1,0 +1,39 @@
+import type { ProjectResponse } from "@/shared/api/projects";
+import { ButtonUI } from "./UI/ButtonUI";
+import { TextUI } from "./UI/TextUI";
+
+export const ProjectCard = ({
+  project,
+  onEdit,
+  onDelete,
+}: {
+  project: ProjectResponse;
+  onEdit: (project: ProjectResponse) => void;
+  onDelete: (projectId: number) => void;
+}) => {
+  return (
+    <div className="bg-white border border-gray-300 p-4">
+      <TextUI variant="normal" title={project.name}>
+        <span className="line-clamp-1">{project.name}</span>
+      </TextUI>
+
+      <TextUI variant="desc" className="mt-1 line-clamp-3">
+        {project.description}
+      </TextUI>
+
+      <TextUI variant="desc" className="mt-1">
+        Обновлён: {new Date(project.updated_at).toLocaleDateString("ru-RU")}
+      </TextUI>
+
+      <div className="flex gap-1 justify-between mt-2">
+        <ButtonUI variant="link" onClick={() => onEdit(project)}>
+          Изменить
+        </ButtonUI>
+
+        <ButtonUI variant="link" onClick={() => onDelete(project.id)}>
+          Удалить
+        </ButtonUI>
+      </div>
+    </div>
+  );
+};

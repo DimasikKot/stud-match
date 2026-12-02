@@ -15,16 +15,14 @@ import {
   type UserResponse,
 } from "@/shared/api/users";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
+import { TeacherCard } from "@/shared/components/TeacherCard";
+import {
+  TeacherEditCard,
+  type TeacherEditPayload,
+} from "@/shared/components/TeacherEditCard";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
-import { SkillsPicker } from "@/shared/components/SkillsPicker";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
-
-const ROLE_LABELS: Record<string, string> = {
-  admin: "Администратор",
-  teacher: "Преподаватель",
-};
 
 const emptyTeacherForm = {
   fullname: "",
@@ -46,12 +44,6 @@ export default function Teachers() {
   const [newSkillName, setNewSkillName] = useState("");
 
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
-  const [editForm, setEditForm] = useState({
-    fullname: "",
-    email: "",
-    role: "teacher",
-    skillLevels: {} as Record<string, number>,
-  });
 
   const loadSkills = () =>
     fetchSkills()
@@ -126,12 +118,6 @@ export default function Teachers() {
 
   const startEdit = (user: UserResponse) => {
     setEditingUser(user);
-    setEditForm({
-      fullname: user.fullname,
-      email: user.email,
-      role: user.role,
-      skillLevels: skillsSetToLevels(user.skills_set),
-    });
   };
 
   const firstAdminId = users.find((user) => user.role === "admin")?.id;
@@ -151,21 +137,16 @@ export default function Teachers() {
     }
   };
 
-  const handleSaveEdit = async () => {
+  const handleSaveEdit = async (payload: TeacherEditPayload) => {
     if (!editingUser) return;
-    if (!editForm.fullname || !editForm.email) {
+    if (!payload.fullname || !payload.email) {
       toast.error("Заполните все поля");
       return;
     }
 
     setIsSaving(true);
     try {
-      const updated = await updateUser(editingUser.id, {
-        fullname: editForm.fullname,
-        email: editForm.email,
-        role: editForm.role,
-        skills_set: editForm.skillLevels,
-      });
+      const updated = await updateUser(editingUser.id, payload);
       setUsers((prev) =>
         prev.map((user) => (user.id === updated.id ? updated : user)),
       );
@@ -305,116 +286,25 @@ export default function Teachers() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {users.map((user) =>
             editingUser?.id === user.id ? (
-              <div
+              <TeacherEditCard
                 key={user.id}
-                className="bg-white border border-gray-300 p-4 flex flex-col gap-3"
-              >
-                <TextUI variant="subtitle">Редактирование</TextUI>
-
-                <InputUI
-                  value={editForm.fullname}
-                  onChange={(event) =>
-                    setEditForm((prev) => ({
-                      ...prev,
-                      fullname: event.target.value,
-                    }))
-                  }
-                  placeholder="ФИО"
-                />
-
-                <InputUI
-                  value={editForm.email}
-                  onChange={(event) =>
-                    setEditForm((prev) => ({
-                      ...prev,
-                      email: event.target.value,
-                    }))
-                  }
-                  type="email"
-                  placeholder="Почта"
-                />
-
-                <div className="flex gap-2">
-                  {(["teacher", "admin"] as const).map((role) => (
-                    <ButtonUI
-                      key={role}
-                      variant={editForm.role === role ? "primary" : "secondary"}
-                      onClick={() => setEditForm((prev) => ({ ...prev, role }))}
-                      className="flex-1"
-                    >
-                      {ROLE_LABELS[role]}
-                    </ButtonUI>
-                  ))}
-                </div>
-
-                <SkillsPicker
-                  skills={skills}
-                  value={editForm.skillLevels}
-                  onChange={(levels) =>
-                    setEditForm((prev) => ({ ...prev, skillLevels: levels }))
-                  }
-                />
-
-                <div className="flex gap-2">
-                  <ButtonUI
-                    onClick={handleSaveEdit}
-                    disabled={isSaving}
-                    className="flex-1"
-                  >
-                    {isSaving ? "Сохранение..." : "Сохранить"}
-                  </ButtonUI>
-
-                  <ButtonUI
-                    variant="secondary"
-                    onClick={() => setEditingUser(null)}
-                    className="flex-1"
-                  >
-                    Отмена
-                  </ButtonUI>
-                </div>
-              </div>
+                user={user}
+                skills={skills}
+                isSaving={isSaving}
+                isFirstAdmin={user.id === firstAdminId}
+                onSave={handleSaveEdit}
+                onCancel={() => setEditingUser(null)}
+              />
             ) : (
-              <div
+              <TeacherCard
                 key={user.id}
-                className="bg-white border border-gray-300 p-4"
-              >
-                <TextUI variant="normal" title={user.fullname}>
-                  <span className="line-clamp-1">{user.fullname}</span>
-                </TextUI>
-
-                <TextUI variant="desc" className="mt-1">
-                  {user.email}
-                </TextUI>
-
-                <TextUI variant="desc" className="mt-1">
-                  {ROLE_LABELS[user.role] ?? user.role}
-                </TextUI>
-
-                <TextUI variant="desc" className="mt-1 line-clamp-2">
-                  Навыки:{" "}
-                  {Object.entries(skillsSetToLevels(user.skills_set))
-                    .map(([name, level]) => `${name} (${level})`)
-                    .join(", ") || "не указаны"}
-                </TextUI>
-
-                {isAdmin && (
-                  <div className="flex justify-between gap-2 mt-2">
-                    <ButtonUI variant="link" onClick={() => startEdit(user)}>
-                      Изменить
-                    </ButtonUI>
-
-                    {user.id !== firstAdminId && (
-                      <ButtonUI
-                        variant="link"
-                        onClick={() => handleDeleteUser(user)}
-                        disabled={isSaving}
-                      >
-                        Удалить
-                      </ButtonUI>
-                    )}
-                  </div>
-                )}
-              </div>
+                user={user}
+                isAdmin={isAdmin}
+                isFirstAdmin={user.id === firstAdminId}
+                isSaving={isSaving}
+                onEdit={startEdit}
+                onDelete={handleDeleteUser}
+              />
             ),
           )}
         </div>

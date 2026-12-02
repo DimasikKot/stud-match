@@ -19,9 +19,9 @@ export const StudentCard = ({
       <div className="flex flex-row justify-between gap-4">
         <div className="flex flex-1 min-w-0 max-h-12 flex-row items-center gap-2">
           <TextUI
-            variant="title"
+            variant="subtitleL"
             title={student.fullname}
-            className={`-mt-1 line-clamp-1 ${
+            className={`mt-1 line-clamp-1 ${
               hasEmptyProfile(student.skills_set) ? "text-red-600" : ""
             }`}
           >
@@ -30,16 +30,6 @@ export const StudentCard = ({
         </div>
 
         <IconUI name="person" className="text-gray-500" />
-      </div>
-
-      <div className="w-full flex-1 border-b border-gray-300" />
-
-      <div className="flex justify-between -mb-1 gap-3 items-center">
-        <TextUI variant="desc" className="flex-1 text-center">
-          ID: {student.id}
-        </TextUI>
-
-        <IconUI name="chevron_right" className="text-gray-400" />
       </div>
     </div>
   );

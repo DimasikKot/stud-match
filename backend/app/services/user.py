@@ -88,6 +88,19 @@ def update_user_by_id(
                 detail=f"Неизвестная роль: {role}",
             )
 
+        if user.role != UserRole.ADMIN:
+            first_admin = (
+                db.query(UserDB)
+                .filter(UserDB.role == UserRole.ADMIN)
+                .order_by(UserDB.id)
+                .first()
+            )
+            if first_admin and first_admin.id == user.id:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Первому администратору нельзя изменить роль",
+                )
+
     if skills_set is not None:
         user.skills_set = skills_set
 

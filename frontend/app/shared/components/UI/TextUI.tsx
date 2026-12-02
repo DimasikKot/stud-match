@@ -13,7 +13,9 @@ export const TextUI = ({
     | "label"
     | "normal"
     | "subtitle"
+    | "subtitleL"
     | "title"
+    | "titleL"
     | "header";
   className?: string;
   isSelectable?: boolean;
@@ -30,7 +32,9 @@ export const TextUI = ({
             label: "text-sm font-medium",
             normal: "text-base font-semibold",
             subtitle: "text-lg font-semibold",
-            title: "text-2xl font-light",
+            subtitleL: "text-lg font-light",
+            title: "text-2xl font-semibold",
+            titleL: "text-2xl font-light",
             header: "text-2xl font-semibold",
           }[variant]
         }

@@ -9,7 +9,6 @@ import {
   runDistribution,
   updateDistribution,
   type DistributionResponse,
-  type DistributionStatusValue,
 } from "@/shared/api/distributions";
 import { fetchProjects, type ProjectResponse } from "@/shared/api/projects";
 import { fetchStudents, type StudentResponse } from "@/shared/api/students";
@@ -18,6 +17,7 @@ import {
   getCurrentUser,
   type UserResponse,
 } from "@/shared/api/users";
+import { DistributionCard } from "@/shared/components/DistributionCard";
 import { DistributionDetailsModal } from "@/shared/components/DistributionDetailsModal";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
@@ -25,22 +25,6 @@ import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { TooltipUI } from "@/shared/components/UI/TooltipUI";
-
-const STATUS_LABELS: Record<DistributionStatusValue, string> = {
-  not_started: "Не начато",
-  queued: "В очереди",
-  distributing: "Распределяется",
-  distributed: "Распределено",
-  failed: "Ошибка",
-};
-
-const STATUS_CLASSES: Record<DistributionStatusValue, string> = {
-  not_started: "text-gray-600",
-  queued: "text-blue-700",
-  distributing: "text-amber-600",
-  distributed: "text-green-700",
-  failed: "text-red-600",
-};
 
 type SelectionKey = "projectIds" | "studentIds" | "teacherIds";
 
@@ -122,20 +106,6 @@ function SelectionList({
       </div>
     </div>
   );
-}
-
-function hasResult(result: DistributionResponse["result_set"]): boolean {
-  if (Array.isArray(result)) {
-    return result.length > 0;
-  }
-  return Object.keys(result).length > 0;
-}
-
-function formatResult(result: DistributionResponse["result_set"]): string {
-  if (Array.isArray(result)) {
-    return `Записей: ${result.length}`;
-  }
-  return `Записей: ${Object.keys(result).length}`;
 }
 
 export default function Distributions() {
@@ -489,77 +459,15 @@ export default function Distributions() {
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
           {distributions.map((distribution) => (
-            <div
+            <DistributionCard
               key={distribution.id}
-              className="bg-white border border-gray-300 p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <TextUI variant="normal" title={distribution.name}>
-                  <span className="line-clamp-2">{distribution.name}</span>
-                </TextUI>
-                <TextUI
-                  variant="label"
-                  className={STATUS_CLASSES[distribution.status]}
-                >
-                  {STATUS_LABELS[distribution.status]}
-                </TextUI>
-              </div>
-
-              <TextUI variant="desc" className="mt-2">
-                Студентов: {distribution.selected_student_ids.length}, проектов:{" "}
-                {distribution.selected_project_ids.length}, преподавателей:{" "}
-                {distribution.selected_teacher_ids.length}
-              </TextUI>
-
-              <TextUI variant="desc" className="mt-1">
-                Обновлено:{" "}
-                {new Date(distribution.updated_at).toLocaleDateString("ru-RU")}
-              </TextUI>
-
-              {hasResult(distribution.result_set) && (
-                <TextUI variant="desc" className="mt-2 line-clamp-3">
-                  Результат: {formatResult(distribution.result_set)}
-                </TextUI>
-              )}
-
-              <div className="flex flex-wrap gap-1 mt-3">
-                <div className="flex justify-between gap-2 w-full">
-                  <ButtonUI
-                    variant="link"
-                    onClick={() => openEditForm(distribution)}
-                  >
-                    Изменить
-                  </ButtonUI>
-
-                  <ButtonUI
-                    variant="link"
-                    onClick={() => handleView(distribution)}
-                  >
-                    Просмотр
-                  </ButtonUI>
-
-                  <ButtonUI
-                    variant="link"
-                    onClick={() => handleDelete(distribution)}
-                    className="text-red-600 hover:text-red-800"
-                  >
-                    Удалить
-                  </ButtonUI>
-                </div>
-
-                <ButtonUI
-                  onClick={() => handleRun(distribution)}
-                  disabled={
-                    runningId === distribution.id ||
-                    distribution.status === "queued" ||
-                    distribution.status === "distributing"
-                  }
-                  className="ml-auto"
-                >
-                  {runningId === distribution.id ? "Отправка..." : "Запустить"}
-                </ButtonUI>
-              </div>
-            </div>
+              distribution={distribution}
+              isRunning={runningId === distribution.id}
+              onEdit={openEditForm}
+              onView={handleView}
+              onDelete={handleDelete}
+              onRun={handleRun}
+            />
           ))}
         </div>
       )}
