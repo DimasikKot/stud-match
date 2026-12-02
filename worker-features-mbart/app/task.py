@@ -5,7 +5,7 @@ from datetime import datetime
 
 from app.config import settings
 from app.extract import SkippedFile, extract_text, limit_chunks, split_chunks
-from app.llm import MODEL_VERSION, extract_chunk_tags
+from app.llm import MODEL_VERSION, extract_chunk_categories
 
 from kafka import KafkaProducer
 
@@ -106,7 +106,7 @@ def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:
     failed = 0
     for index, chunk in enumerate(chunks, start=1):
         try:
-            per_chunk.append(extract_chunk_tags(chunk))
+            per_chunk.append(extract_chunk_categories(chunk))
         except Exception as exc:
             failed += 1
             print(
@@ -116,14 +116,19 @@ def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:
             )
     if chunks and failed == len(chunks):
         raise RuntimeError("модель не вернула результат ни для одного чанка")
-    return merge_tags(per_chunk), len(chunks), failed
+    return merge_categories(per_chunk), len(chunks), failed
 
 
-def merge_tags(per_chunk: list[dict]) -> dict:
-    merged: dict[str, dict[str, float]] = {}
-    for skills in per_chunk:
-        for tag in skills:
-            merged[tag] = {"value": 1.0, "confidence": 1.0}
+def merge_categories(per_chunk: list[dict]) -> dict:
+    merged: dict[str, list[str]] = {}
+    for categories in per_chunk:
+        for category, tags in categories.items():
+            bucket = merged.setdefault(category, [])
+            existing = {tag.lower() for tag in bucket}
+            for tag in tags:
+                if tag.lower() not in existing:
+                    bucket.append(tag)
+                    existing.add(tag.lower())
     return merged
 
 

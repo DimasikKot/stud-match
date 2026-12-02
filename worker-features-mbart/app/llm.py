@@ -7,7 +7,7 @@ import torch
 from app.config import settings
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-MODEL_VERSION = f"mbart_pos|{settings.MBART_MODEL_PATH}"
+MODEL_VERSION = f"mbart_pos|{settings.MBART_MODEL_PATH}|v2"
 
 llm: dict = {}
 gpu_lock = threading.Lock()
@@ -135,6 +135,100 @@ def extract_tags(predicted_text: str) -> list[str]:
     return sorted(tags)
 
 
+DEFAULT_CATEGORY = "прочее"
+_CATEGORY_LINE_RE = re.compile(r"^([^:：]{1,64}?)\s*[:：]\s*(.*)$")
+
+
+def _normalize_category(raw: str) -> str:
+    category = raw.strip().strip("<>().,;:")
+    category = re.sub(r"\s+", " ", category)
+    return category[:64].lower()
+
+
+def _normalize_item(raw: str) -> str:
+    item = raw.strip().strip("<>()[]{}\"'.,;:")
+    return _normalize_tag(item).lower()
+
+
+def _is_tag(tag: str) -> bool:
+    return bool(tag) and tag not in {"o", "b", "i", "u", "l"}
+
+
+def _add_category_tag(
+    categories: dict[str, list[str]], category: str, raw: str
+) -> None:
+    tag = _normalize_item(raw)
+    if not _is_tag(tag):
+        return
+    bucket = categories.setdefault(category, [])
+    if tag not in {existing.lower() for existing in bucket}:
+        bucket.append(tag)
+
+
+def _json_categories(text: str) -> dict[str, list[str]] | None:
+    try:
+        data = json.loads(text)
+    except (json.JSONDecodeError, TypeError):
+        return None
+    if not isinstance(data, dict) or not data:
+        return None
+    categories: dict[str, list[str]] = {}
+    for raw_category, raw_items in data.items():
+        category = _normalize_category(str(raw_category))
+        if not category:
+            continue
+        if isinstance(raw_items, str):
+            items = [raw_items]
+        elif isinstance(raw_items, list):
+            items = [item for item in raw_items if isinstance(item, str)]
+        else:
+            continue
+        for item in items:
+            _add_category_tag(categories, category, item)
+    return categories or None
+
+
+def extract_chunk_categories_text(predicted_text: str) -> dict[str, list[str]]:
+    json_categories = _json_categories(predicted_text)
+    if json_categories:
+        return json_categories
+    categories: dict[str, list[str]] = {}
+    plain_lines: list[str] = []
+
+    for raw_line in predicted_text.splitlines():
+        line = raw_line.strip().strip("*#>-•").strip()
+        if not line:
+            continue
+        match = _CATEGORY_LINE_RE.match(line)
+        if match:
+            category = _normalize_category(match.group(1))
+            items = [
+                part for part in re.split(r"[,;•]+", match.group(2)) if part.strip()
+            ]
+            if category and items:
+                for item in items:
+                    _add_category_tag(categories, category, item)
+                continue
+        plain_lines.append(line)
+
+    if plain_lines:
+        if not categories:
+            for tag in extract_tags(predicted_text):
+                _add_category_tag(categories, DEFAULT_CATEGORY, tag)
+        else:
+            tags = set()
+            for line in plain_lines:
+                for part in re.split(r"[,;•]+", line):
+                    part = part.strip()
+                    if part:
+                        tags.add(_normalize_item(part))
+            for tag in sorted(tags):
+                if _is_tag(tag):
+                    _add_category_tag(categories, DEFAULT_CATEGORY, tag)
+
+    return categories
+
+
 def predict_chunk(chunk: str) -> str:
     tokenizer, model = llm["tokenizer"], llm["model"]
 
@@ -161,7 +255,11 @@ def predict_chunk(chunk: str) -> str:
     return predicted
 
 
-def extract_chunk_tags(chunk: str) -> dict[str, dict[str, float]]:
+def extract_chunk_categories(chunk: str) -> dict[str, list[str]]:
     predicted = predict_chunk(chunk)
-    tags = extract_tags(predicted)
-    return {tag: {"value": 1.0, "confidence": 1.0} for tag in tags}
+    categories = extract_chunk_categories_text(predicted)
+    print(
+        f"[features-mbart] categories: {json.dumps(categories, ensure_ascii=False)}",
+        flush=True,
+    )
+    return categories
