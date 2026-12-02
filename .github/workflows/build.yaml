@@ -502,7 +502,7 @@ jobs:
             if [ -n "$BUILD_SERVICES" ]; then
               echo "=== [rollback:build] $BUILD_SERVICES ==="
               $COMPOSE build $BUILD_SERVICES
-              $COMPOSE up -d --no-deps $BUILD_SERVICES
+              $COMPOSE up -d --no-deps --force-recreate $BUILD_SERVICES
             fi
 
             # ---------- nginx - пересоздать контейнер ----------
