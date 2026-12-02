@@ -16,7 +16,7 @@ export interface FileCardFile {
 export const FileCard = ({
   file,
   onClick,
-  onEditClick = () => toast.error("Обработка редактирования не настроена"),
+  // onEditClick = () => toast.error("Обработка редактирования не настроена"),
   onDownloadClick = () => toast.error("Обработка скачивания не настроена"),
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
@@ -24,7 +24,6 @@ export const FileCard = ({
 }: {
   file: FileCardFile;
   onClick?: () => void;
-  onEditClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDownloadClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
@@ -89,13 +88,13 @@ export const FileCard = ({
           <div className="w-full flex-1 border-b border-gray-300" />
 
           <div className="flex justify-between -mb-1 gap-3">
-            <ButtonUI
+            {/* <ButtonUI
               onClick={onEditClick}
               variant="icon"
               className="flex-max text-left"
             >
               <div className="select-none material-icons">edit</div>
-            </ButtonUI>
+            </ButtonUI> */}
 
             <ButtonUI
               onClick={onDownloadClick}
@@ -113,7 +112,9 @@ export const FileCard = ({
               {file.student_fullname ?? "Студент не привязан"}
             </TextUI>
 
-            <div className="ml-9">
+            <div>
+              {" "}
+              {/* className="ml-9" */}
               <ButtonUI
                 onClick={onDeleteClick}
                 variant="icon"

@@ -2,7 +2,7 @@ import mimetypes
 from typing import Any
 
 from app.core.database import get_db
-from app.core.db import FileStatus
+from app.core.db import FileStatus, RustfsObjectDB
 from app.services import rustfs_object
 from app.services.get_user import require_admin
 from fastapi import APIRouter, Depends
@@ -23,6 +23,7 @@ class RustfsObjectListResponse(BaseModel):
     id: int
     object_key: str
     extension: str
+    filename: str
     status: FileStatus
     feature_set: dict[str, Any]
     model_version: str
@@ -52,11 +53,8 @@ async def get_rustfs_objects(
     )
 
 
-def _object_filename(rustfs_object_db) -> str:
-    extension = rustfs_object_db.extension or ""
-    if extension and not extension.startswith("."):
-        extension = f".{extension}"
-    return f"{rustfs_object_db.object_key}{extension}"
+def _object_filename(rustfs_object_db: RustfsObjectDB) -> str:
+    return rustfs_object_db.filename
 
 
 @router.get("/{rustfs_object_id}/view")
@@ -66,10 +64,11 @@ async def view_rustfs_object(
 ):
     """Просмотр объекта inline (браузер откроет его, не скачивая)."""
     rustfs_object_db = rustfs_object.fetch_rustfs_object_by_id(db, rustfs_object_id)
-    content_type, _ = mimetypes.guess_type(_object_filename(rustfs_object_db))
+    filename = _object_filename(rustfs_object_db)
+    content_type, _ = mimetypes.guess_type(filename)
     return await rustfs_object.stream_rustfs_object(
         rustfs_object_db,
-        _object_filename(rustfs_object_db),
+        filename,
         "inline",
         content_type or "application/octet-stream",
     )
@@ -82,10 +81,11 @@ async def download_rustfs_object(
 ):
     """Скачивание объекта как вложения (attachment)."""
     rustfs_object_db = rustfs_object.fetch_rustfs_object_by_id(db, rustfs_object_id)
-    content_type, _ = mimetypes.guess_type(_object_filename(rustfs_object_db))
+    filename = _object_filename(rustfs_object_db)
+    content_type, _ = mimetypes.guess_type(filename)
     return await rustfs_object.stream_rustfs_object(
         rustfs_object_db,
-        _object_filename(rustfs_object_db),
+        filename,
         "attachment",
         content_type or "application/octet-stream",
     )
@@ -140,10 +140,11 @@ async def get_rustfs_object_content(
     Используется воркером features для скачивания файла на обработку,
     без cookie-авторизации."""
     rustfs_object_db = rustfs_object.fetch_rustfs_object_by_id(db, rustfs_object_id)
-    content_type, _ = mimetypes.guess_type(_object_filename(rustfs_object_db))
+    filename = _object_filename(rustfs_object_db)
+    content_type, _ = mimetypes.guess_type(filename)
     return await rustfs_object.stream_rustfs_object(
         rustfs_object_db,
-        _object_filename(rustfs_object_db),
+        filename,
         "attachment",
         content_type or "application/octet-stream",
     )

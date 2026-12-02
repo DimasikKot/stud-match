@@ -50,10 +50,7 @@ def update_student_by_id(
     return student_db
 
 
-_PROFILE_FILE_STATUSES = {
-    FileStatus.APPLIED,
-    FileStatus.DELETED_FROM_RUSTFS,
-}
+_PROFILE_FILE_STATUSES = {FileStatus.EXTRACTED}
 
 
 def _skill_value(raw_value: Any) -> float | None:
@@ -76,11 +73,14 @@ def _skill_value(raw_value: Any) -> float | None:
 
 
 def _student_skills(student_db: StudentDB) -> dict[str, float]:
-    skills: dict[str, float] = {}
+    skills: dict[str, float] = student_db.skills_set
 
     for file_db in student_db.files:
         rustfs_object = file_db.rustfs_object
         if rustfs_object.status not in _PROFILE_FILE_STATUSES:
+            print(
+                f"rustfs_object: {rustfs_object.id} status: {rustfs_object.status} skipped"
+            )
             continue
 
         feature_set = rustfs_object.feature_set
@@ -88,14 +88,19 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
             feature_set.get("skills") if isinstance(feature_set, dict) else None
         )
         if not isinstance(file_skills, dict):
+            print(f"rustfs_object: {rustfs_object.feature_set} skills is not dict")
             continue
 
         for raw_name, raw_skill in file_skills.items():
             if not isinstance(raw_name, str):
+                print(
+                    f"rustfs_object: {rustfs_object.feature_set} skill name is not str"
+                )
                 continue
             name = " ".join(raw_name.split())[:64]
             value = _skill_value(raw_skill)
             if not name or value is None:
+                print(f"rustfs_object: {rustfs_object.feature_set} skill value is None")
                 continue
             if value > skills.get(name, -1.0):
                 skills[name] = value
@@ -103,6 +108,7 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
     return dict(sorted(skills.items()))
 
 
+# 1
 def create_student_profiles_in_db(db: Session) -> None:
     students = (
         db.query(StudentDB)
@@ -139,7 +145,7 @@ def fetch_all_students(
     elif sort == "fullname_desc":
         student_db = student_db.order_by(StudentDB.fullname.desc())
 
-    return student_db.all()
+    return list(reversed(student_db.all()))
 
 
 def delete_student_by_id(db: Session, student_id: int) -> None:

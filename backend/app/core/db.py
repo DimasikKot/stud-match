@@ -180,8 +180,22 @@ class RustfsObjectDB(Base):
         server_default="-",
     )
     files: Mapped[list["FileDB"]] = relationship(
-        back_populates="rustfs_object", cascade="all, delete-orphan"
+        back_populates="rustfs_object",
+        cascade="all, delete-orphan",
+        order_by="FileDB.id",
     )
+
+    @property
+    def filename(self) -> str:
+        extension = self.extension or ""
+        if extension and not extension.startswith("."):
+            extension = f".{extension}"
+        if self.files:
+            name = self.files[0].name
+            if extension and not name.lower().endswith(extension.lower()):
+                name = f"{name}{extension}"
+            return name
+        return f"{self.object_key}{extension}"
 
 
 class FileDB(Base):

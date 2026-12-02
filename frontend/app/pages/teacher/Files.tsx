@@ -215,6 +215,18 @@ export function Files() {
                   {isExtracting ? "Отправка..." : "Повторить извлечение"}
                 </ButtonUI>
               )}
+
+              {status === RustfsObjectStatus.Extracted && (
+                <ButtonUI
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    handleExtractFeatures(RustfsObjectStatus.Extracted)
+                  }
+                  disabled={isExtracting}
+                >
+                  {isExtracting ? "Отправка..." : "Повторить извлечение"}
+                </ButtonUI>
+              )}
             </div>
           );
         })}
@@ -223,10 +235,6 @@ export function Files() {
       <div className="mt-8">
         <div className="grid grid-cols-2 gap-4 mb-4">
           <TextUI variant="header">Очереди Kafka</TextUI>
-
-          <ButtonUI variant="secondary" onClick={loadKafkaTopics}>
-            Обновить
-          </ButtonUI>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -337,6 +345,7 @@ export function Files() {
                         {formatSize(file.size)}
                       </TextUI>
                     </div>
+
                     <ButtonUI
                       variant="icon"
                       onClick={() => removeSelected(index)}

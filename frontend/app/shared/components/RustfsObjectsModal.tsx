@@ -60,15 +60,15 @@ export const RustfsObjectsModal = ({
           ) : objects.length === 0 ? (
             <TextUI variant="desc">Объектов нет</TextUI>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-80">
               {objects.map((object) => (
                 <div key={object.id} className="flex flex-col gap-1">
                   <FileCard
                     file={{
                       id: object.id,
-                      name: `${object.object_key}${object.extension}`,
+                      name: object.filename,
                       status: object.status,
-                      student_fullname: null,
+                      student_fullname: object.model_version,
                       feature_set: object.feature_set,
                     }}
                     onClick={() =>
@@ -78,9 +78,6 @@ export const RustfsObjectsModal = ({
                       window.open(rustfsObjectDownloadUrl(object.id), "_blank")
                     }
                   />
-                  <TextUI variant="desc">
-                    {STATUS_LABELS[object.status]} · {object.model_version}
-                  </TextUI>
                 </div>
               ))}
             </div>

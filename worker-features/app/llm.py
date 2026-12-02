@@ -5,8 +5,7 @@ import torch
 from app.config import settings
 from transformers import AutoModelForCausalLM, AutoTokenizer, BitsAndBytesConfig
 
-PROMPT_VERSION = "skills-v1"
-MODEL_VERSION = f"{settings.LLM_MODEL_NAME}|{PROMPT_VERSION}"
+MODEL_VERSION = f"2 декабря 16:11 {settings.LLM_MODEL_NAME}"
 
 llm: dict = {}
 gpu_lock = threading.Lock()

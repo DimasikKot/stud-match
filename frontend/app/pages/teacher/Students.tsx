@@ -70,7 +70,7 @@ export default function Students() {
 
   return (
     <PageLayout title="Студенты">
-      <div className="mb-4 flex items-center justify-between gap-4">
+      <div className="mb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <TextUI variant="header">Студенты ({students.length})</TextUI>
 
         {isAdmin && (

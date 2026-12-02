@@ -7,7 +7,7 @@ from app.core.db import FileStatus, RustfsObjectDB, SkillDB
 from app.services import file
 from app.services import kafka as kafka_service
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
@@ -53,7 +53,7 @@ def fetch_rustfs_objects(
 ) -> list[RustfsObjectDB]:
     if db is None:
         db = SessionLocal()
-    query = db.query(RustfsObjectDB)
+    query = db.query(RustfsObjectDB).options(selectinload(RustfsObjectDB.files))
 
     if status is not None:
         query = query.filter(RustfsObjectDB.status == status)

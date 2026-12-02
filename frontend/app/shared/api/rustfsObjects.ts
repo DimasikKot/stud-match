@@ -16,6 +16,7 @@ export interface RustfsObjectResponse {
   id: number;
   object_key: string;
   extension: string;
+  filename: string;
   status: RustfsObjectStatusValue;
   feature_set: Record<string, unknown>;
   model_version: string;
