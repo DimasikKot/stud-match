@@ -56,7 +56,9 @@ def fetch_rustfs_objects(
     query = db.query(RustfsObjectDB).options(selectinload(RustfsObjectDB.files))
 
     if status is not None:
-        query = query.filter(RustfsObjectDB.status == status)
+        query = query.filter(RustfsObjectDB.status == status).order_by(
+            RustfsObjectDB.model_version.desc()
+        )
     return query.all()
 
 
@@ -74,7 +76,12 @@ def queue_not_extracted_objects(
 ) -> int:
     """Отправляет все rustfs_objects со статусом NOT_EXTRACTED
     в топик features.tasks и переводит их в QUEUED."""
-    objects = db.query(RustfsObjectDB).filter(RustfsObjectDB.status == status).all()
+    objects = (
+        db.query(RustfsObjectDB)
+        .filter(RustfsObjectDB.status == status)
+        .order_by(RustfsObjectDB.extension)
+        .all()
+    )
     queued = 0
     for rustfs_object in objects:
         try:

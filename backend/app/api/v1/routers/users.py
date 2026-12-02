@@ -182,6 +182,17 @@ def patch_user(
     return UserResponse.model_validate(user)
 
 
+@router.delete("/{user_id}")
+def delete_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _: UserDB = Depends(require_admin),
+):
+    """Удаляет пользователя. Доступно только администратору. Первого администратора удалить нельзя."""
+    user_service.delete_user_by_id(db=db, user_id=user_id)
+    return {"message": "Пользователь удалён"}
+
+
 @router.get("/me", response_model=UserResponse)
 def read_me(current_user: UserDB = Depends(get_current_user)):
     return current_user

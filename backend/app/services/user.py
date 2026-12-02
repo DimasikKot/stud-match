@@ -96,6 +96,26 @@ def update_user_by_id(
     return user
 
 
+def delete_user_by_id(db: Session, user_id: int) -> None:
+    user = fetch_user_by_id(db, user_id)
+
+    if user.role == UserRole.ADMIN:
+        first_admin = (
+            db.query(UserDB)
+            .filter(UserDB.role == UserRole.ADMIN)
+            .order_by(UserDB.id)
+            .first()
+        )
+        if first_admin and first_admin.id == user.id:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Первого администратора нельзя удалить",
+            )
+
+    db.delete(user)
+    db.commit()
+
+
 def change_password(
     db: Session, user: UserDB, old_password: str, new_password: str
 ) -> None:

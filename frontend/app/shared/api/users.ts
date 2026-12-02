@@ -65,6 +65,16 @@ export const updateUser = async (
   }
 };
 
+export const deleteUser = async (userId: number): Promise<MessageResponse> => {
+  try {
+    const { data } = await api.delete<MessageResponse>(`/users/${userId}`);
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
 export const fetchUsers = async (): Promise<UserListResponse> => {
   try {
     const { data } = await api.get<UserListResponse>("/users/");

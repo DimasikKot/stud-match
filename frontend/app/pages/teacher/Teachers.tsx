@@ -7,6 +7,7 @@ import {
   type SkillResponse,
 } from "@/shared/api/skills";
 import {
+  deleteUser,
   fetchUsers,
   getCurrentUser,
   registerUser,
@@ -131,6 +132,23 @@ export default function Teachers() {
       role: user.role,
       skillLevels: skillsSetToLevels(user.skills_set),
     });
+  };
+
+  const firstAdminId = users.find((user) => user.role === "admin")?.id;
+
+  const handleDeleteUser = async (user: UserResponse) => {
+    if (!window.confirm(`Удалить пользователя ${user.fullname}?`)) return;
+
+    setIsSaving(true);
+    try {
+      await deleteUser(user.id);
+      setUsers((prev) => prev.filter((item) => item.id !== user.id));
+      toast.success("Пользователь удалён");
+    } catch {
+      // Ошибка уже показана через errorValidate
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   const handleSaveEdit = async () => {
@@ -380,13 +398,21 @@ export default function Teachers() {
                 </TextUI>
 
                 {isAdmin && (
-                  <ButtonUI
-                    variant="link"
-                    onClick={() => startEdit(user)}
-                    className="mt-2"
-                  >
-                    Изменить
-                  </ButtonUI>
+                  <div className="flex justify-between gap-2 mt-2">
+                    <ButtonUI variant="link" onClick={() => startEdit(user)}>
+                      Изменить
+                    </ButtonUI>
+
+                    {user.id !== firstAdminId && (
+                      <ButtonUI
+                        variant="link"
+                        onClick={() => handleDeleteUser(user)}
+                        disabled={isSaving}
+                      >
+                        Удалить
+                      </ButtonUI>
+                    )}
+                  </div>
                 )}
               </div>
             ),
