@@ -1,23 +1,15 @@
-import { FileCard } from "@/shared/components/FileCard";
+import { RustfsObjectCard } from "@/shared/components/RustfsObjectCard";
 import {
   rustfsObjectDownloadUrl,
   rustfsObjectViewUrl,
   type RustfsObjectResponse,
   type RustfsObjectStatusValue,
   type RustfsObjectsResponse,
+  STATUS_LABELS,
 } from "@/shared/api/rustfsObjects";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { IconUI } from "@/shared/components/UI/IconUI";
-
-const STATUS_LABELS: Record<RustfsObjectStatusValue, string> = {
-  not_extracted: "Не извлечено",
-  failed: "Ошибки",
-  queued: "В очереди",
-  extracting: "Извлечение",
-  extracted: "Извлечено",
-};
-
 export const RustfsObjectsModal = ({
   status,
   response,
@@ -63,7 +55,7 @@ export const RustfsObjectsModal = ({
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-80">
               {objects.map((object) => (
                 <div key={object.id} className="flex flex-col gap-1">
-                  <FileCard
+                  <RustfsObjectCard
                     file={{
                       id: object.id,
                       name: object.filename,

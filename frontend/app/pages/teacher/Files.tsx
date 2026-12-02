@@ -16,22 +16,13 @@ import {
   RustfsObjectStatus,
   type RustfsObjectStatusValue,
   type RustfsObjectsResponse,
+  STATUS_LABELS,
 } from "@/shared/api/rustfsObjects";
 import {
   fetchKafkaTopicMessages,
   type GetHealthResponse,
 } from "@/shared/api/healths";
 import { deleteZip, fetchZips, type ZipResponse } from "@/shared/api/zips";
-
-const STATUS_LABELS: Record<RustfsObjectStatusValue, string> = {
-  [RustfsObjectStatus.NotExtracted]: "Не извлечено",
-  [RustfsObjectStatus.Failed]: "Ошибки",
-  [RustfsObjectStatus.Queued]: "В очереди",
-  [RustfsObjectStatus.Extracting]: "Извлечение",
-  [RustfsObjectStatus.DeletedFromRustfs]: "Удалено из RustFS",
-  [RustfsObjectStatus.Skipped]: "Пропущено",
-  [RustfsObjectStatus.Extracted]: "Извлечено",
-};
 
 const KAFKA_TOPICS = [
   { name: "features.tasks", label: "Задачи извлечения признаков" },

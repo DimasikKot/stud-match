@@ -11,6 +11,16 @@ export const RustfsObjectStatus = {
   Extracted: "extracted",
 } as const;
 
+export const STATUS_LABELS: Record<RustfsObjectStatusValue, string> = {
+  [RustfsObjectStatus.NotExtracted]: "Не извлечено",
+  [RustfsObjectStatus.Failed]: "Ошибки",
+  [RustfsObjectStatus.Queued]: "В очереди",
+  [RustfsObjectStatus.Extracting]: "Извлечение",
+  [RustfsObjectStatus.DeletedFromRustfs]: "Удалено из RustFS",
+  [RustfsObjectStatus.Skipped]: "Пропущено",
+  [RustfsObjectStatus.Extracted]: "Извлечено",
+};
+
 export type RustfsObjectStatusValue =
   (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
 

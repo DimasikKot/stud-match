@@ -16,7 +16,6 @@ export interface FileCardFile {
 export const FileCard = ({
   file,
   onClick,
-  // onEditClick = () => toast.error("Обработка редактирования не настроена"),
   onDownloadClick = () => toast.error("Обработка скачивания не настроена"),
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
