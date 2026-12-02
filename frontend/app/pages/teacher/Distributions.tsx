@@ -18,6 +18,7 @@ import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
+import { TooltipUI } from "@/shared/components/UI/TooltipUI";
 
 const STATUS_LABELS: Record<DistributionStatusValue, string> = {
   not_started: "Не начато",
@@ -36,6 +37,13 @@ const STATUS_CLASSES: Record<DistributionStatusValue, string> = {
 };
 
 type SelectionKey = "projectIds" | "studentIds" | "teacherIds";
+
+type SelectionOption = {
+  id: number;
+  label: string;
+  hasEmptyProfile?: boolean;
+  skills_set?: Record<string, unknown>;
+};
 
 type DistributionForm = {
   name: string;
@@ -61,9 +69,9 @@ function SelectionList({
   emptyText,
 }: {
   title: string;
-  options: { id: number; label: string }[];
+  options: SelectionOption[];
   selectedIds: number[];
-  onToggle: (id: number) => void;
+  onToggle: (option: SelectionOption) => void;
   onToggleAll: () => void;
   selectAllLabel: string;
   emptyText: string;
@@ -82,19 +90,27 @@ function SelectionList({
         </div>
       </div>
 
-      <div className="max-h-72 overflow-y-auto p-2 flex flex-col items-start">
+      <div className="max-h-90 overflow-y-auto overflow-x-hidden p-2 flex flex-col items-start pb-40">
         {options.length === 0 ? (
           <TextUI variant="desc" className="p-2">
             {emptyText}
           </TextUI>
         ) : (
           options.map((option) => (
-            <CheckboxUI
+            <TooltipUI
               key={option.id}
-              value={selectedIds.includes(option.id)}
-              title={option.label}
-              onClick={() => onToggle(option.id)}
-            />
+              content={option.skills_set}
+              placement="bottom"
+              isJSON
+            >
+              <CheckboxUI
+                key={option.id}
+                value={selectedIds.includes(option.id)}
+                title={option.label}
+                onClick={() => onToggle(option)}
+                className={option.hasEmptyProfile ? "text-red-600" : undefined}
+              />
+            </TooltipUI>
           ))
         )}
       </div>
@@ -167,22 +183,45 @@ export default function Distributions() {
     };
   }, []);
 
-  const studentOptions = students.map((student) => ({
-    id: student.id,
-    label: student.fullname,
-  }));
-  const projectOptions = projects.map((project) => ({
-    id: project.id,
-    label: project.name,
-  }));
-  const teacherOptions = [
+  const hasEmptySkills = (skillsSet?: Record<string, unknown>) =>
+    !skillsSet || Object.keys(skillsSet).length === 0;
+
+  const sortOptions = (options: SelectionOption[]) => [
+    ...options.filter((option) => !option.hasEmptyProfile),
+    ...options.filter((option) => option.hasEmptyProfile),
+  ];
+
+  const studentOptions = sortOptions(
+    students.map((student) => ({
+      id: student.id,
+      label: student.fullname,
+      hasEmptyProfile: hasEmptySkills(student.skills_set),
+      skills_set: student.skills_set,
+    })),
+  );
+  const projectOptions = sortOptions(
+    projects.map((project) => ({
+      id: project.id,
+      label: project.name,
+      hasEmptyProfile: hasEmptySkills(project.skills_set),
+      skills_set: project.skills_set,
+    })),
+  );
+  const teacherOptions = sortOptions([
     ...(currentUser
-      ? [{ id: currentUser.id, label: currentUser.fullname }]
+      ? [
+          {
+            id: currentUser.id,
+            label: currentUser.fullname,
+            hasEmptyProfile: hasEmptySkills(currentUser.skills_set),
+            skills_set: currentUser.skills_set,
+          },
+        ]
       : []),
     ...form.teacherIds
       .filter((id) => id !== currentUser?.id)
       .map((id) => ({ id, label: `ID ${id}` })),
-  ];
+  ]);
 
   const openCreateForm = () => {
     setEditingDistribution(null);
@@ -203,6 +242,17 @@ export default function Distributions() {
     });
     setShowForm(true);
   };
+
+  const toggleOption = (key: SelectionKey, option: SelectionOption) => {
+    if (option.hasEmptyProfile && !form[key].includes(option.id)) {
+      toast.error("Цифровой профиль пуст");
+      return;
+    }
+    toggleId(key, option.id);
+  };
+
+  const selectableIds = (options: SelectionOption[]) =>
+    options.filter((option) => !option.hasEmptyProfile).map((o) => o.id);
 
   const toggleId = (key: SelectionKey, id: number) => {
     setForm((prev) => {
@@ -336,12 +386,9 @@ export default function Distributions() {
                 title="Студенты"
                 options={studentOptions}
                 selectedIds={form.studentIds}
-                onToggle={(id) => toggleId("studentIds", id)}
+                onToggle={(option) => toggleOption("studentIds", option)}
                 onToggleAll={() =>
-                  toggleAllIds(
-                    "studentIds",
-                    studentOptions.map((option) => option.id),
-                  )
+                  toggleAllIds("studentIds", selectableIds(studentOptions))
                 }
                 selectAllLabel="Выбрать всех"
                 emptyText="Студентов пока нет"
@@ -351,12 +398,9 @@ export default function Distributions() {
                 title="Проекты"
                 options={projectOptions}
                 selectedIds={form.projectIds}
-                onToggle={(id) => toggleId("projectIds", id)}
+                onToggle={(option) => toggleOption("projectIds", option)}
                 onToggleAll={() =>
-                  toggleAllIds(
-                    "projectIds",
-                    projectOptions.map((option) => option.id),
-                  )
+                  toggleAllIds("projectIds", selectableIds(projectOptions))
                 }
                 selectAllLabel="Выбрать все"
                 emptyText="Созданных проектов пока нет"
@@ -366,12 +410,9 @@ export default function Distributions() {
                 title="Преподаватели"
                 options={teacherOptions}
                 selectedIds={form.teacherIds}
-                onToggle={(id) => toggleId("teacherIds", id)}
+                onToggle={(option) => toggleOption("teacherIds", option)}
                 onToggleAll={() =>
-                  toggleAllIds(
-                    "teacherIds",
-                    teacherOptions.map((option) => option.id),
-                  )
+                  toggleAllIds("teacherIds", selectableIds(teacherOptions))
                 }
                 selectAllLabel="Выбрать всех"
                 emptyText="Преподаватель не загружен"

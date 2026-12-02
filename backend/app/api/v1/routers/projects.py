@@ -86,6 +86,7 @@ class GetListProjectResponse(BaseModel):
     id: int
     name: str
     description: str
+    skills_set: dict[str, Any]
     updated_at: datetime
 
 

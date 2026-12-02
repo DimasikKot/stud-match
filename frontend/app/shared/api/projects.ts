@@ -4,6 +4,7 @@ export interface ProjectResponse {
   id: number;
   name: string;
   description: string;
+  skills_set: Record<string, unknown>;
   updated_at: string;
 }
 

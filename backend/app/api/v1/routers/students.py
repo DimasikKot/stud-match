@@ -61,6 +61,7 @@ class GetListStudentResponse(BaseModel):
 
     id: int
     fullname: str
+    skills_set: dict[str, Any]
 
 
 class GetListStudentsResponse(BaseModel):

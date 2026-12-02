@@ -3,6 +3,7 @@ import api, { errorValidate } from "@/shared/api/axios";
 export interface StudentResponse {
   id: number;
   fullname: string;
+  skills_set: Record<string, unknown>;
 }
 
 export interface StudentListResponse {
