@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 import { TextUI } from "@/shared/components/UI/TextUI";
 
@@ -71,13 +72,46 @@ export const TooltipUI = ({
   placement?: "right" | "top" | "bottom";
 }) => {
   const [visible, setVisible] = useState(false);
+  const [position, setPosition] = useState<{
+    left: number;
+    top: number;
+    translateY: string;
+  } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     };
   }, []);
+
+  useLayoutEffect(() => {
+    if (!visible || !wrapperRef.current) {
+      setPosition(null);
+      return;
+    }
+    const rect = wrapperRef.current.getBoundingClientRect();
+    setPosition(
+      {
+        right: {
+          left: rect.right + window.scrollX,
+          top: rect.bottom + window.scrollY,
+          translateY: "-100%",
+        },
+        top: {
+          left: rect.left + window.scrollX,
+          top: rect.top + window.scrollY,
+          translateY: "-100%",
+        },
+        bottom: {
+          left: rect.left + window.scrollX,
+          top: rect.bottom + window.scrollY,
+          translateY: "0",
+        },
+      }[placement],
+    );
+  }, [visible, placement]);
 
   const handleMouseEnter = () => {
     timerRef.current = setTimeout(() => setVisible(true), 1000);
@@ -91,24 +125,26 @@ export const TooltipUI = ({
     setVisible(false);
   };
 
-  const placementClass = {
-    right: "left-full top-[100%] -translate-y-[100%]",
-    top: "bottom-full left-0 -translate-x-0",
-    bottom: "top-full left-0 -translate-x-0",
-  }[placement];
-
   return (
     <div
+      ref={wrapperRef}
       className={`relative ${customClassName ?? ""}`}
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
     >
       {children}
 
-      {visible && content && (
-        <div>
+      {visible &&
+        content &&
+        position &&
+        createPortal(
           <div
-            className={`absolute z-50 max-h-80 max-w-120 w-max rounded-md overflow-y-auto bg-gray-900/80 px-3 py-2 border border-gray-300 ${placementClass}`}
+            className="absolute z-9999 max-h-80 max-w-120 w-max rounded-md overflow-y-auto bg-gray-900/80 px-3 py-2 border border-gray-300"
+            style={{
+              left: position.left,
+              top: position.top,
+              transform: `translateY(${position.translateY})`,
+            }}
           >
             <TextUI
               variant="label"
@@ -119,9 +155,9 @@ export const TooltipUI = ({
                 ? formatMetrics(JSONSpaces, content)
                 : String(content)}
             </TextUI>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };
