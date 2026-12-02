@@ -50,10 +50,12 @@ jobs:
               - 'backend/**'
             frontend_build:
               - 'frontend/frontend.Dockerfile'
+              - 'frontend/index.html'
+              - 'frontend/main.tsx'
               - 'frontend/package.json'
               - 'frontend/package-lock.json'
-              - 'frontend/tsconfig.json'
               - 'frontend/tsconfig.app.json'
+              - 'frontend/tsconfig.json'
               - 'frontend/tsconfig.node.json'
               - 'frontend/vite.config.ts'
             backend_build:
@@ -182,6 +184,88 @@ jobs:
             git reset --hard origin/main
 
             COMPOSE="docker compose -f s.rpi5.docker-compose.yaml"
+
+            # ---------- Postgres: точечный реинит init-скриптов ----------
+            # Запускаем все *.sql начиная с первого изменённого - drop+create внутри файлов идемпотентны
+            if [ "$POSTGRES_REINIT" = "true" ]; then
+              # Полный сброс data если менялся первый init скрипт 01_*.sql
+              FULL_RESET=false
+              if [ -n "$PREV_SHA" ]; then
+                CHANGED_SQL=$(git diff --name-only --diff-filter=AM "$PREV_SHA"..HEAD -- 'postgres/init/*.sql')
+                echo "$CHANGED_SQL" | grep -q 'postgres/init/01_' && FULL_RESET=true
+              fi
+              echo "=== [postgres] FULL_RESET=$FULL_RESET ==="
+
+              # Бэкап data -> data_old (только на остановленном postgres, иначе копия может быть битой)
+              $COMPOSE stop sm-postgres
+              if [ -d ./postgres/data ]; then
+                if [ -d ./postgres/data_old ]; then
+                  echo "::warning::./postgres/data_old already exists, overwriting"
+                  sudo rm -rf ./postgres/data_old
+                fi
+                sudo cp -a ./postgres/data ./postgres/data_old
+                echo "Backup created: ./postgres/data_old"
+              else
+                echo "No ./postgres/data to backup (fresh install?)"
+              fi
+
+              if [ "$FULL_RESET" = "true" ]; then
+                echo "=== [postgres] Wiping ./postgres/data contents ==="
+                if [ -d ./postgres/data ]; then
+                  sudo find ./postgres/data -mindepth 1 -delete
+                else
+                  sudo mkdir -p ./postgres/data
+                fi
+              fi
+
+              $COMPOSE up -d sm-postgres
+
+              # Ждём готовности postgres
+              for i in $(seq 1 30); do
+                docker exec sm-postgres sh -c 'pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"' >/dev/null 2>&1 && break
+                [ "$i" = "30" ] && { echo "::error::postgres not ready"; exit 1; }
+                sleep 2
+              done
+
+              # При полном сбросе дожидаемся конца initdb фазы
+              if [ "$FULL_RESET" = "true" ]; then
+                for i in $(seq 1 60); do
+                  docker logs sm-postgres 2>&1 | grep -q "init process complete" && break
+                  [ "$i" = "60" ] && { echo "::error::postgres initdb not complete"; exit 1; }
+                  sleep 2
+                done
+              fi
+
+              FIRST=""
+              if [ -n "$PREV_SHA" ]; then
+                FIRST=$(git diff --name-only --diff-filter=AM "$PREV_SHA"..HEAD -- 'postgres/init/*.sql' \
+                        | while read -r f; do [ -f "$f" ] && echo "$f"; done \
+                        | LC_ALL=C sort | head -1)
+              fi
+              [ -z "$FIRST" ] && FIRST=$(ls postgres/init/*.sql | LC_ALL=C sort | head -1)
+              echo "=== [postgres] Reinit init-scripts from: $FIRST ==="
+
+              # (Опционально) Загружаем переменные из .env в окружение runner'а, 
+              # если они не передаются через secrets GitHub Actions напрямую.
+              if [ -f .env ]; then
+                set -a
+                source .env
+                set +a
+              fi
+
+              RUN=0
+              for f in $(ls postgres/init/*.sql | LC_ALL=C sort); do
+                [ "$f" = "$FIRST" ] && RUN=1
+                [ "$RUN" = "1" ] || continue
+                echo "--- running $f (with env substitution)"
+
+                # envsubst подставит значения переменных перед отправкой в psql.
+                # Указание конкретных переменных '${ADMIN_EMAIL} ${ADMIN_PASSWORD}' безопасно 
+                # и предотвратит случайную замену других символов '$' в SQL.
+                envsubst '${ADMIN_EMAIL} ${ADMIN_PASSWORD}' < "$f" | docker exec -i sm-postgres sh -c \
+                  'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -v ON_ERROR_STOP=1'
+              done
+            fi
 
             # ---------- Точечные сборки frontend / backend ----------
             if [ "$FRONTEND_BUILD" = "true" && "$ALL_BUILD" != "true" ]; then

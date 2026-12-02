@@ -10,11 +10,8 @@ EXPOSE 5173
 # Сначала копируем зависимости для кеширования
 COPY package*.json ./
 
-# Устанавливаем зависимости
-RUN npm install
-
 # Копируем остальное
 COPY . .
 
 # Запускаем страницу
-CMD ["npm", "run", "dev", "--", "--host"]
+CMD ["sh", "-c", "npm install && npm run dev -- --host"]
