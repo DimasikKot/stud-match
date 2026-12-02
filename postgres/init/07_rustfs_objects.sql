@@ -7,6 +7,7 @@ CREATE TYPE file_status AS ENUM (
   'extracting',
   'extracted',
   'failed',
+  'skipped',
   'applied',
   'deleted_from_rustfs'
 );

@@ -96,6 +96,6 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         }
 
     if _send_result(producer, payload):
-        print(f" + {distribution_id} {payload['status']}", flush=True)
+        print(f"+ {distribution_id} {payload['status']}", flush=True)
         return True
     return False

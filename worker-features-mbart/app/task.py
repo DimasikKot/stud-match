@@ -1,12 +1,11 @@
 import json
 import ssl
 import urllib.request
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from app.config import settings
 from app.extract import SkippedFile, extract_text, limit_chunks, split_chunks
 from app.llm import MODEL_VERSION, extract_chunk_categories
-
 from kafka import KafkaProducer
 
 
@@ -34,7 +33,7 @@ def _result(rustfs_object_id: int, status: str, feature_set: dict) -> dict:
         rustfs_object_id=rustfs_object_id,
         status=status,
         feature_set=feature_set,
-        model_version=MODEL_VERSION,
+        model_version=f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
     ).__dict__
 
 
@@ -45,7 +44,6 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         f"[features-mbart] Processing object {rustfs_object_id} with extension {extension}, model version: {MODEL_VERSION}",
         flush=True,
     )
-    meta = {"extension": extension, "extracted_at": datetime.now().isoformat()}
 
     try:
         url = f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}"
@@ -61,32 +59,27 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         except SkippedFile as skipped:
             payload = _result(
                 rustfs_object_id,
-                "extracted",
-                {**meta, "skills": {}, "skipped": str(skipped)},
+                "skipped",
+                {"skills": {}, "skipped": str(skipped)},
             )
         else:
-            skills, chunks_total, chunks_failed = analyze_text(rustfs_object_id, text)
+            skills = analyze_text(rustfs_object_id, text)
             payload = _result(
                 rustfs_object_id,
                 "extracted",
-                {
-                    **meta,
-                    "skills": skills,
-                    "chunks": chunks_total,
-                    "chunks_failed": chunks_failed,
-                },
+                {"skills": skills},
             )
     except Exception as exc:
         print(f"[features-mbart] object {rustfs_object_id} failed: {exc}", flush=True)
         payload = _result(
             rustfs_object_id,
             "failed",
-            {**meta, "error": str(exc) or type(exc).__name__},
+            {"error": str(exc) or type(exc).__name__},
         )
 
     try:
         producer.send(settings.KAFKA_RESULTS_TOPIC, payload).get(timeout=10)
-        print(f" + {rustfs_object_id} {payload['status']}", flush=True)
+        print(f"+ {rustfs_object_id} {payload['status']}", flush=True)
         return True
     except Exception as exc:
         print(

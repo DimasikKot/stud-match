@@ -68,8 +68,10 @@ export const FileCard = ({
                   : file.status === "queued"
                     ? "text-yellow-500"
                     : file.status === "extracting"
-                      ? "text-blue-500"
-                      : "text-gray-500"
+                      ? "text-yellow-600"
+                      : file.status === "skipped"
+                        ? "text-blue-500"
+                        : "text-gray-500"
             }
           />
         </div>

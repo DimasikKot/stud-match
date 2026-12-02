@@ -34,6 +34,7 @@ class FileStatus(str, enum.Enum):
     EXTRACTING = "extracting"
     EXTRACTED = "extracted"
     FAILED = "failed"
+    SKIPPED = "skipped"
     APPLIED = "applied"
     DELETED_FROM_RUSTFS = "deleted_from_rustfs"
 

@@ -4,10 +4,11 @@ import re
 import threading
 
 import torch
-from app.config import settings
 from transformers import AutoModelForSeq2SeqLM, AutoTokenizer
 
-MODEL_VERSION = f"mbart_pos|{settings.MBART_MODEL_PATH}|v2"
+from app.config import settings
+
+MODEL_VERSION = "parse-v2 mbart_pos"
 
 llm: dict = {}
 gpu_lock = threading.Lock()

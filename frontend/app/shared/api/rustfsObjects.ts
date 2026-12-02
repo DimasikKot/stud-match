@@ -6,6 +6,8 @@ export const RustfsObjectStatus = {
   Failed: "failed",
   Queued: "queued",
   Extracting: "extracting",
+  DeletedFromRustfs: "deleted_from_rustfs",
+  Skipped: "skipped",
   Extracted: "extracted",
 } as const;
 

@@ -34,10 +34,7 @@ def _result(rustfs_object_id: int, status: str, feature_set: dict) -> dict:
         rustfs_object_id=rustfs_object_id,
         status=status,
         feature_set=feature_set,
-        model_version=(
-            f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')}"
-            f" {MODEL_VERSION}"
-        ),
+        model_version=f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
     ).__dict__
 
 
@@ -65,20 +62,15 @@ def task(producer: KafkaProducer, task: dict) -> bool:
             # Пропущенный файл считается обработанным, чтобы его не гоняли повторно
             payload = _result(
                 rustfs_object_id,
-                "extracted",
-                {**meta, "skills": {}, "skipped": str(skipped)},
+                "skipped",
+                {"skills": {}, "skipped": str(skipped)},
             )
         else:
-            skills, chunks_total, chunks_failed = analyze_text(rustfs_object_id, text)
+            skills = analyze_text(rustfs_object_id, text)
             payload = _result(
                 rustfs_object_id,
                 "extracted",
-                {
-                    **meta,
-                    "skills": skills,
-                    "chunks": chunks_total,
-                    "chunks_failed": chunks_failed,
-                },
+                {"skills": skills},
             )
     except Exception as exc:
         print(f"[features] object {rustfs_object_id} failed: {exc}", flush=True)

@@ -28,6 +28,8 @@ const STATUS_LABELS: Record<RustfsObjectStatusValue, string> = {
   [RustfsObjectStatus.Failed]: "Ошибки",
   [RustfsObjectStatus.Queued]: "В очереди",
   [RustfsObjectStatus.Extracting]: "Извлечение",
+  [RustfsObjectStatus.DeletedFromRustfs]: "Удалено из RustFS",
+  [RustfsObjectStatus.Skipped]: "Пропущено",
   [RustfsObjectStatus.Extracted]: "Извлечено",
 };
 
@@ -212,7 +214,7 @@ export function Files() {
                   }
                   disabled={isExtracting}
                 >
-                  {isExtracting ? "Отправка..." : "Повторить извлечение"}
+                  {isExtracting ? "Отправка..." : "Начать извлечение"}
                 </ButtonUI>
               )}
 
@@ -224,7 +226,19 @@ export function Files() {
                   }
                   disabled={isExtracting}
                 >
-                  {isExtracting ? "Отправка..." : "Повторить извлечение"}
+                  {isExtracting ? "Отправка..." : "Начать извлечение"}
+                </ButtonUI>
+              )}
+
+              {status === RustfsObjectStatus.Skipped && (
+                <ButtonUI
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    handleExtractFeatures(RustfsObjectStatus.Extracted)
+                  }
+                  disabled={isExtracting}
+                >
+                  {isExtracting ? "Отправка..." : "Начать извлечение"}
                 </ButtonUI>
               )}
             </div>
