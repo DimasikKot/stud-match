@@ -23,7 +23,7 @@ services:
 
     volumes:
       - ./frontend:/app
-      - /app/node_modules
+      - sm_node_modules:/app/node_modules
 
     environment:
       - VITE_BACKEND_URL=${VITE_BACKEND_URL}
@@ -375,3 +375,6 @@ services:
 networks:
   nginx-network:
     external: true # Указываем что не локальная в docker-compose, а общая для всего докера
+
+volumes:
+  sm_node_modules:
