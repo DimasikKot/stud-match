@@ -1,7 +1,12 @@
+import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-import type { StudentDetailResponse } from "@/shared/api/students";
+import {
+  type StudentDetailResponse,
+  type StudentFileResponse,
+} from "@/shared/api/students";
 import { deleteFile, fileDownloadUrl, fileViewUrl } from "@/shared/api/file";
+import { fetchZips } from "@/shared/api/zips";
 import { FileCard } from "@/shared/components/FileCard";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
@@ -20,6 +25,24 @@ export const StudentDetailsModal = ({
   onClose: () => void;
   onChanged?: () => void;
 }) => {
+  const [zipNames, setZipNames] = useState<Record<number, string>>({});
+
+  useEffect(() => {
+    if (!student?.files.length) return;
+    fetchZips()
+      .then(({ data }) =>
+        setZipNames(Object.fromEntries(data.map((zip) => [zip.id, zip.name]))),
+      )
+      .catch(() => {});
+  }, [student]);
+
+  const filesByZip = new Map<number, StudentFileResponse[]>();
+  student?.files.forEach((file) => {
+    const group = filesByZip.get(file.zip_id) ?? [];
+    group.push(file);
+    filesByZip.set(file.zip_id, group);
+  });
+
   const handleDeleteFile = async (fileId: number) => {
     try {
       await deleteFile(fileId);
@@ -91,25 +114,41 @@ export const StudentDetailsModal = ({
                 {student.files.length === 0 ? (
                   <TextUI variant="desc">Файлы не привязаны</TextUI>
                 ) : (
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
-                    {student.files.map((file) => (
-                      <FileCard
-                        key={file.id}
-                        file={{
-                          id: file.id,
-                          name: file.name,
-                          status: file.status,
-                          student_fullname: student.fullname,
-                          feature_set: file.feature_set,
-                        }}
-                        onClick={() =>
-                          window.open(fileViewUrl(file.id), "_blank")
-                        }
-                        onDownloadClick={() =>
-                          window.open(fileDownloadUrl(file.id), "_blank")
-                        }
-                        onDeleteClick={() => handleDeleteFile(file.id)}
-                      />
+                  <div className="flex flex-col gap-4">
+                    {[...filesByZip.entries()].map(([zipId, files]) => (
+                      <div
+                        key={zipId}
+                        className="bg-gray-50 border border-gray-200 p-4"
+                      >
+                        <div className="flex items-baseline justify-between gap-4 mb-4">
+                          <TextUI variant="subtitle">
+                            {zipNames[zipId] ?? `Архив #${zipId}`}
+                          </TextUI>
+                          <TextUI variant="desc">Файлов: {files.length}</TextUI>
+                        </div>
+
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+                          {files.map((file) => (
+                            <FileCard
+                              key={file.id}
+                              file={{
+                                id: file.id,
+                                name: file.name,
+                                status: file.status,
+                                student_fullname: student.fullname,
+                                feature_set: file.feature_set,
+                              }}
+                              onClick={() =>
+                                window.open(fileViewUrl(file.id), "_blank")
+                              }
+                              onDownloadClick={() =>
+                                window.open(fileDownloadUrl(file.id), "_blank")
+                              }
+                              onDeleteClick={() => handleDeleteFile(file.id)}
+                            />
+                          ))}
+                        </div>
+                      </div>
                     ))}
                   </div>
                 )}

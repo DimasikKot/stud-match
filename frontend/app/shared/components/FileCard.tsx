@@ -20,14 +20,12 @@ export const FileCard = ({
   onDownloadClick = () => toast.error("Обработка скачивания не настроена"),
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
-  variant = "normal",
 }: {
   file: FileCardFile;
   onClick?: () => void;
   onDownloadClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
-  variant?: "normal" | "compact";
 }) => {
   const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
 
@@ -35,7 +33,6 @@ export const FileCard = ({
         flex flex-col justify-between pb-2 px-1 gap-1
         transition-all duration-200 cursor-pointer 
         bg-white border border-gray-300
-        ${variant === "normal" && "hover:border-gray-400 hover:shadow-md"}
         ${customClassName}
       `;
 
@@ -56,6 +53,22 @@ export const FileCard = ({
               (id: {file.id})
             </TextUI> */}
           </div>
+
+          <ButtonUI
+            onClick={onDownloadClick}
+            variant="icon"
+            className="flex-max -mx-2 my-1 text-left"
+          >
+            <IconUI name="download" />
+          </ButtonUI>
+
+          <ButtonUI
+            onClick={onDeleteClick}
+            variant="icon"
+            className="flex-max -mx-2 my-1 text-right text-red-600 hover:text-red-800"
+          >
+            <IconUI name="delete" />
+          </ButtonUI>
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
@@ -83,50 +96,6 @@ export const FileCard = ({
             {featuresText}
           </TextUI>
         </TooltipUI>
-      )}
-
-      {variant === "normal" && (
-        <>
-          <div className="w-full flex-1 border-b border-gray-300" />
-
-          <div className="flex justify-between -mb-1 gap-3">
-            {/* <ButtonUI
-              onClick={onEditClick}
-              variant="icon"
-              className="flex-max text-left"
-            >
-              <div className="select-none material-icons">edit</div>
-            </ButtonUI> */}
-
-            <ButtonUI
-              onClick={onDownloadClick}
-              variant="icon"
-              className="flex-max text-left"
-            >
-              <div className="select-none material-icons">download</div>
-            </ButtonUI>
-
-            <TextUI
-              variant="desc"
-              title={file.student_fullname ?? undefined}
-              className="flex flex-1 text-center justify-center items-center line-clamp-1"
-            >
-              {file.student_fullname ?? "Студент не привязан"}
-            </TextUI>
-
-            <div>
-              {" "}
-              {/* className="ml-9" */}
-              <ButtonUI
-                onClick={onDeleteClick}
-                variant="icon"
-                className="flex-max text-right text-red-600 hover:text-red-800"
-              >
-                <div className="select-none material-icons">delete</div>
-              </ButtonUI>
-            </div>
-          </div>
-        </>
       )}
     </div>
   );

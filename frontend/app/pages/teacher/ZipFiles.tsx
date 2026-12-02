@@ -8,7 +8,12 @@ import { FileCard } from "@/shared/components/FileCard";
 import { IconUI } from "@/shared/components/UI/IconUI";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { deleteFile, fileDownloadUrl, fileViewUrl } from "@/shared/api/file";
-import { deleteZip, fetchZip, type ZipDetailResponse } from "@/shared/api/zips";
+import {
+  deleteZip,
+  fetchZip,
+  type ZipDetailResponse,
+  type ZipFileResponse,
+} from "@/shared/api/zips";
 
 export function ZipFiles() {
   const { zipId } = useParams<{ zipId: string }>();
@@ -45,6 +50,14 @@ export function ZipFiles() {
       toast.error("Не удалось удалить файл");
     }
   };
+
+  const filesByStudent = new Map<string, ZipFileResponse[]>();
+  zip?.files.forEach((file) => {
+    const key = file.student_fullname ?? "Студент не привязан";
+    const group = filesByStudent.get(key) ?? [];
+    group.push(file);
+    filesByStudent.set(key, group);
+  });
 
   const handleDeleteZip = async () => {
     if (!zip) return;
@@ -104,17 +117,33 @@ export function ZipFiles() {
             </TextUI>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {zip.files.map((file) => (
-              <FileCard
-                key={file.id}
-                file={file}
-                onClick={() => window.open(fileViewUrl(file.id), "_blank")}
-                onDownloadClick={() =>
-                  window.open(fileDownloadUrl(file.id), "_blank")
-                }
-                onDeleteClick={() => handleDeleteFile(file.id)}
-              />
+          <div className="flex flex-col gap-6">
+            {[...filesByStudent.entries()].map(([studentName, files]) => (
+              <div
+                key={studentName}
+                className="bg-white border border-gray-300 p-4"
+              >
+                <div className="flex items-baseline justify-between gap-4 mb-4">
+                  <TextUI variant="subtitle">{studentName}</TextUI>
+                  <TextUI variant="desc">Файлов: {files.length}</TextUI>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {files.map((file) => (
+                    <FileCard
+                      key={file.id}
+                      file={file}
+                      onClick={() =>
+                        window.open(fileViewUrl(file.id), "_blank")
+                      }
+                      onDownloadClick={() =>
+                        window.open(fileDownloadUrl(file.id), "_blank")
+                      }
+                      onDeleteClick={() => handleDeleteFile(file.id)}
+                    />
+                  ))}
+                </div>
+              </div>
             ))}
           </div>
         )}
