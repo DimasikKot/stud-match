@@ -1,6 +1,7 @@
 import json
 import ssl
 import urllib.request
+from datetime import datetime, timedelta
 
 from app.config import settings
 from app.model import MODEL_VERSION, run_distribution
@@ -23,6 +24,36 @@ def _backend_get(path: str) -> dict:
         return json.loads(response.read())
 
 
+def _backend_post(path: str, payload: dict) -> None:
+    url = f"{settings.BACKEND_URL}{path}"
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    with urllib.request.urlopen(
+        request, timeout=60, context=_ssl_context(url)
+    ) as response:
+        response.read()
+
+
+def _send_status(distribution_id: int, status: str) -> bool:
+    try:
+        _backend_post(
+            f"/internal/distributions/{distribution_id}/result",
+            {"status": status},
+        )
+        return True
+    except Exception as exc:
+        print(
+            f"[distribution] {distribution_id}: "
+            f"не удалось отправить статус {status}: {exc}",
+            flush=True,
+        )
+        return False
+
+
 def _send_result(producer: KafkaProducer, payload: dict) -> bool:
     try:
         producer.send(settings.KAFKA_RESULTS_TOPIC, payload).get(timeout=10)
@@ -40,9 +71,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
     distribution_id = task["distribution_id"]
     print(f"[distribution] Processing {distribution_id}", flush=True)
 
-    if not _send_result(
-        producer, {"distribution_id": distribution_id, "status": "distributing"}
-    ):
+    if not _send_status(distribution_id, "distributing"):
         return False
 
     try:
@@ -56,14 +85,14 @@ def task(producer: KafkaProducer, task: dict) -> bool:
             "distribution_id": distribution_id,
             "result_set": result_set,
             "status": "distributed",
-            "model_version": MODEL_VERSION,
+            "model_version": f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
         }
     except Exception as exc:
         print(f"[distribution] {distribution_id} failed: {exc}", flush=True)
         payload = {
             "distribution_id": distribution_id,
             "status": "failed",
-            "model_version": MODEL_VERSION,
+            "model_version": f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
         }
 
     if _send_result(producer, payload):

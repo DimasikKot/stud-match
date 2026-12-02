@@ -306,7 +306,12 @@ def fetch_distribution_entities(
             detail="Распределение не найдено",
         )
 
-    def by_selected_ids(model, ids: list[int], name_attr: str):
+    def by_selected_ids(
+        model,
+        ids: list[int],
+        name_attr: str,
+        extra_fields: tuple[str, ...] = (),
+    ):
         order = {entity_id: pos for pos, entity_id in enumerate(ids or [])}
         if not order:
             return []
@@ -317,6 +322,7 @@ def fetch_distribution_entities(
                 "id": row.id,
                 "name": getattr(row, name_attr),
                 "skills_set": row.skills_set or {},
+                **{field: getattr(row, field, None) for field in extra_fields},
             }
             for row in rows
         ]
@@ -329,7 +335,10 @@ def fetch_distribution_entities(
             UserDB, distribution.selected_teacher_ids, "fullname"
         ),
         "projects": by_selected_ids(
-            ProjectDB, distribution.selected_project_ids, "name"
+            ProjectDB,
+            distribution.selected_project_ids,
+            "name",
+            ("constraints_set",),
         ),
     }
 

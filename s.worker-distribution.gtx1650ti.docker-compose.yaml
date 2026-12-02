@@ -19,7 +19,7 @@ services:
       start_period: 180s
 
     ports:
-      - "127.0.0.1:8070:8070"
+      - "127.0.0.1:8072:8072"
 
     environment:
       - HF_TOKEN=${W_DIST_HF_TOKEN}

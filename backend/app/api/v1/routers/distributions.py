@@ -199,6 +199,21 @@ async def get_distribution_entities(
     return DistributionEntitiesResponse(**entities)
 
 
+@internal_router.post(
+    "/{distribution_id}/result",
+    response_model=MessageResponse,
+)
+async def apply_distribution_result_endpoint(
+    distribution_id: int,
+    payload: dict[str, Any],
+):
+    """Принимает результат расчёта от воркера distribution
+    и записывает его в базу данных."""
+    payload["distribution_id"] = distribution_id
+    success = distribution_service.apply_distribution_result(payload)
+    return MessageResponse(detail="Результат принят", success=success)
+
+
 @router.post("/{distribution_id}/run", response_model=DistributionResponse)
 async def run_distribution(
     distribution_id: int,

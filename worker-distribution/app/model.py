@@ -1,6 +1,6 @@
 import math
 
-MODEL_VERSION = "matching-v1 Мельникова, 02.12.2026"
+MODEL_VERSION = "matching-v1 Мельникова"
 
 _EPS = 1e-12
 _MAX_IMPROVE_PASSES = 200
@@ -69,15 +69,19 @@ def _greedy_group(
     target: dict[str, float],
     records: list[dict],
     group: list[dict],
+    min_size: int = 0,
+    max_size: int | None = None,
 ) -> tuple[list[dict], float]:
     group = list(group)
+    limit = max_size if max_size is not None else 10**9
     pool = [
         record for record in records if record["id"] not in {m["id"] for m in group}
     ]
     current = _error(target, [member["vector"] for member in group])
-    while pool:
+    while pool and len(group) < limit:
+        filling_min = len(group) < min_size
         best = None
-        best_error = current
+        best_error = math.inf if filling_min else current
         for record in pool:
             error = _error(
                 target, [member["vector"] for member in group] + [record["vector"]]
@@ -129,6 +133,8 @@ def _improve(
     targets: list[dict],
     groups: list[list[dict]],
     unassigned: list[dict],
+    min_sizes: list[int],
+    max_sizes: list[int | None],
 ) -> None:
     for _ in range(_MAX_IMPROVE_PASSES):
         errors = _errors(targets, groups)
@@ -144,6 +150,8 @@ def _improve(
             base_vectors = [m["vector"] for m in groups[i]]
 
             for record in unassigned:
+                if max_sizes[i] is not None and len(groups[i]) >= max_sizes[i]:
+                    continue
                 new_error = _error(targets[i], base_vectors + [record["vector"]])
                 candidate = max(others, new_error)
                 if candidate < best_worst - _EPS:
@@ -165,6 +173,10 @@ def _improve(
                 if j == i:
                     continue
                 for member in groups[j]:
+                    if max_sizes[i] is not None and len(groups[i]) >= max_sizes[i]:
+                        break
+                    if len(groups[j]) - 1 < min_sizes[j]:
+                        continue
                     new_group_i = groups[i] + [member]
                     new_group_j = [m for m in groups[j] if m["id"] != member["id"]]
                     error_i = _error(targets[i], [m["vector"] for m in new_group_i])
@@ -191,6 +203,33 @@ def _improve(
             groups[j] = [m for m in groups[j] if m["id"] != record["id"]]
 
 
+def _repair_min_sizes(
+    targets: list[dict],
+    groups: list[list[dict]],
+    min_sizes: list[int],
+    max_sizes: list[int | None],
+) -> None:
+    for i, group in enumerate(groups):
+        while len(group) < min_sizes[i] and (
+            max_sizes[i] is None or len(group) < max_sizes[i]
+        ):
+            best = None
+            best_error = math.inf
+            base_vectors = [m["vector"] for m in group]
+            for j, donor in enumerate(groups):
+                if j == i or len(donor) <= min_sizes[j]:
+                    continue
+                for member in donor:
+                    error = _error(targets[i], base_vectors + [member["vector"]])
+                    if error < best_error - _EPS:
+                        best, best_error = (j, member), error
+            if best is None:
+                break
+            j, member = best
+            groups[j] = [m for m in groups[j] if m["id"] != member["id"]]
+            group.append(member)
+
+
 def _assign_teacher(target: dict, teachers: list[dict]) -> dict | None:
     best = None
     best_error = math.inf
@@ -199,6 +238,25 @@ def _assign_teacher(target: dict, teachers: list[dict]) -> dict | None:
         if error < best_error:
             best, best_error = teacher, error
     return best
+
+
+def _non_negative_int(value) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed >= 0 else None
+
+
+def _project_sizes(project: dict) -> tuple[int, int | None]:
+    constraints = project.get("constraints_set")
+    if not isinstance(constraints, dict):
+        return 0, None
+    min_size = _non_negative_int(constraints.get("min_students"))
+    max_size = _non_negative_int(constraints.get("max_students"))
+    return (min_size or 0), max_size
 
 
 def run_distribution(
@@ -216,20 +274,40 @@ def run_distribution(
     teacher_records = [_record(entity) for entity in teachers]
     project_records = [_record(entity) for entity in projects]
     targets = [record["vector"] for record in project_records]
+    min_sizes = []
+    max_sizes = []
+    for project in projects:
+        min_size, max_size = _project_sizes(project)
+        min_sizes.append(min_size)
+        max_sizes.append(max_size)
 
     groups: list[list[dict]] = [
-        _greedy_group(target, student_records, [])[0] for target in targets
+        _greedy_group(
+            target,
+            student_records,
+            [],
+            min_size=min_sizes[i],
+            max_size=max_sizes[i],
+        )[0]
+        for i, target in enumerate(targets)
     ]
     _resolve_conflicts(targets, groups)
 
     assigned = {record["id"] for group in groups for record in group}
     unassigned = [r for r in student_records if r["id"] not in assigned]
-    for i, target in enumerate(targets):
-        groups[i], _ = _greedy_group(target, unassigned, groups[i])
+    for i in sorted(range(len(targets)), key=lambda idx: -min_sizes[idx]):
+        groups[i], _ = _greedy_group(
+            targets[i],
+            unassigned,
+            groups[i],
+            min_size=min_sizes[i],
+            max_size=max_sizes[i],
+        )
         assigned = {record["id"] for group in groups for record in group}
         unassigned = [r for r in student_records if r["id"] not in assigned]
 
-    _improve(targets, groups, unassigned)
+    _repair_min_sizes(targets, groups, min_sizes, max_sizes)
+    _improve(targets, groups, unassigned, min_sizes, max_sizes)
 
     errors = _errors(targets, groups)
     assigned = {record["id"] for group in groups for record in group}

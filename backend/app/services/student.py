@@ -73,7 +73,7 @@ def _skill_value(raw_value: Any) -> float | None:
 
 
 def _student_skills(student_db: StudentDB) -> dict[str, float]:
-    skills: dict[str, float] = student_db.skills_set
+    skills: dict[str, float] = {}
 
     for file_db in student_db.files:
         rustfs_object = file_db.rustfs_object
