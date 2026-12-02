@@ -21,6 +21,7 @@ export const SkillsPicker = ({
 }) => {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [levelDrafts, setLevelDrafts] = useState<Record<string, string>>({});
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const suggestions = useMemo(() => {
@@ -42,6 +43,7 @@ export const SkillsPicker = ({
   };
 
   const setLevel = (name: string, raw: string) => {
+    setLevelDrafts((prev) => ({ ...prev, [name]: raw }));
     const parsed = Number.parseFloat(raw.replace(",", "."));
     if (Number.isNaN(parsed)) return;
     onChange({ ...value, [name]: clampLevel(parsed) });
@@ -51,29 +53,35 @@ export const SkillsPicker = ({
     const next = { ...value };
     delete next[name];
     onChange(next);
+    setLevelDrafts((prev) => {
+      const drafts = { ...prev };
+      delete drafts[name];
+      return drafts;
+    });
   };
 
   return (
-    <div
-      className="relative"
-      onFocus={() => setIsOpen(true)}
-      onBlur={() => {
-        blurTimeout.current = setTimeout(() => setIsOpen(false), 150);
-      }}
-    >
-      <InputUI
-        value={query}
-        onChange={(event) => {
-          setQuery(event.target.value);
-          setIsOpen(true);
+    <div className="relative">
+      <div
+        onFocus={() => setIsOpen(true)}
+        onBlur={() => {
+          blurTimeout.current = setTimeout(() => setIsOpen(false), 150);
         }}
-        placeholder={placeholder}
-        onEnter={() => {
-          if (suggestions.length === 1) {
-            addSkill(suggestions[0].name);
-          }
-        }}
-      />
+      >
+        <InputUI
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setIsOpen(true);
+          }}
+          placeholder={placeholder}
+          onEnter={() => {
+            if (suggestions.length === 1) {
+              addSkill(suggestions[0].name);
+            }
+          }}
+        />
+      </div>
 
       {isOpen && suggestions.length > 0 && (
         <div className="absolute z-20 mt-1 w-full border border-gray-300 bg-white shadow-lg max-h-48 overflow-y-auto">
@@ -102,12 +110,20 @@ export const SkillsPicker = ({
             <div
               key={name}
               className="flex items-center gap-2 border border-gray-300 px-2 py-1"
+              onBlur={() =>
+                setLevelDrafts((prev) => {
+                  if (!(name in prev)) return prev;
+                  const drafts = { ...prev };
+                  delete drafts[name];
+                  return drafts;
+                })
+              }
             >
               <TextUI variant="label" className="flex-1">
                 {name}
               </TextUI>
               <InputUI
-                value={String(level)}
+                value={levelDrafts[name] ?? String(level)}
                 onChange={(event) => setLevel(name, event.target.value)}
                 placeholder="0.00 - 1.00"
                 className="w-24 px-2 py-0.5 text-sm"

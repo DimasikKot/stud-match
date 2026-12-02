@@ -3,7 +3,6 @@ import toast from "react-hot-toast";
 
 import {
   createSkill,
-  deleteSkill,
   fetchSkills,
   type SkillResponse,
 } from "@/shared/api/skills";
@@ -16,7 +15,6 @@ import {
 } from "@/shared/api/users";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
-import { IconUI } from "@/shared/components/UI/IconUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { SkillsPicker } from "@/shared/components/SkillsPicker";
@@ -115,15 +113,15 @@ export default function Teachers() {
     }
   };
 
-  const handleDeleteSkill = async (skillId: number) => {
-    try {
-      await deleteSkill(skillId);
-      setSkills((prev) => prev.filter((skill) => skill.id !== skillId));
-      toast.success("Навык удалён");
-    } catch {
-      // Ошибка уже показана через errorValidate
-    }
-  };
+  // const handleDeleteSkill = async (skillId: number) => {
+  //   try {
+  //     await deleteSkill(skillId);
+  //     setSkills((prev) => prev.filter((skill) => skill.id !== skillId));
+  //     toast.success("Навык удалён");
+  //   } catch {
+  //     // Ошибка уже показана через errorValidate
+  //   }
+  // };
 
   const startEdit = (user: UserResponse) => {
     setEditingUser(user);
@@ -193,7 +191,7 @@ export default function Teachers() {
               </ButtonUI>
             </div>
 
-            {skills.length === 0 ? (
+            {/* {skills.length === 0 ? (
               <TextUI variant="desc">Навыков пока нет</TextUI>
             ) : (
               <div className="flex flex-wrap gap-2">
@@ -205,6 +203,7 @@ export default function Teachers() {
                     <TextUI variant="label" span>
                       {skill.name}
                     </TextUI>
+
                     <IconUI
                       name="close"
                       size="16px"
@@ -215,7 +214,7 @@ export default function Teachers() {
                   </span>
                 ))}
               </div>
-            )}
+            )} */}
           </div>
 
           {showCreateForm && (
@@ -223,6 +222,7 @@ export default function Teachers() {
               <TextUI variant="subtitle" className="mb-3">
                 Новый преподаватель
               </TextUI>
+
               <div className="flex flex-col gap-3 max-w-md">
                 <InputUI
                   value={teacherForm.fullname}
@@ -234,6 +234,7 @@ export default function Teachers() {
                   }
                   placeholder="ФИО"
                 />
+
                 <InputUI
                   value={teacherForm.email}
                   onChange={(event) =>
@@ -245,6 +246,7 @@ export default function Teachers() {
                   type="email"
                   placeholder="Почта"
                 />
+
                 <InputUI
                   value={teacherForm.password}
                   onChange={(event) =>
@@ -257,6 +259,7 @@ export default function Teachers() {
                   placeholder="Пароль"
                   onEnter={handleCreateTeacher}
                 />
+
                 <ButtonUI onClick={handleCreateTeacher} disabled={isSaving}>
                   {isSaving ? "Создание..." : "Создать"}
                 </ButtonUI>
@@ -300,6 +303,7 @@ export default function Teachers() {
                   }
                   placeholder="ФИО"
                 />
+
                 <InputUI
                   value={editForm.email}
                   onChange={(event) =>
@@ -341,6 +345,7 @@ export default function Teachers() {
                   >
                     {isSaving ? "Сохранение..." : "Сохранить"}
                   </ButtonUI>
+
                   <ButtonUI
                     variant="secondary"
                     onClick={() => setEditingUser(null)}
@@ -358,18 +363,22 @@ export default function Teachers() {
                 <TextUI variant="normal" title={user.fullname}>
                   <span className="line-clamp-1">{user.fullname}</span>
                 </TextUI>
+
                 <TextUI variant="desc" className="mt-1">
                   {user.email}
                 </TextUI>
+
                 <TextUI variant="desc" className="mt-1">
                   {ROLE_LABELS[user.role] ?? user.role}
                 </TextUI>
+
                 <TextUI variant="desc" className="mt-1 line-clamp-2">
                   Навыки:{" "}
                   {Object.entries(skillsSetToLevels(user.skills_set))
                     .map(([name, level]) => `${name} (${level})`)
                     .join(", ") || "не указаны"}
                 </TextUI>
+
                 {isAdmin && (
                   <ButtonUI
                     variant="link"

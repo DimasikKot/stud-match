@@ -1,10 +1,11 @@
 from typing import Any
 
 from app.core.database import get_db
-from app.services.get_user import require_admin
+from app.services.get_user import get_current_user, require_admin
 from app.services.student import (
     SortType,
     create_student_in_db,
+    create_student_profiles_in_db,
     delete_student_by_id,
     fetch_all_students,
     fetch_student_db_by_id,
@@ -19,9 +20,7 @@ from fastapi import (
 from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session
 
-router = APIRouter(
-    prefix="/students", tags=["Students"], dependencies=[Depends(require_admin)]
-)
+router = APIRouter(prefix="/students", tags=["Students"])
 
 
 class CreateStudentRequest(BaseModel):
@@ -46,7 +45,9 @@ class CreateStudentResponse(BaseModel):
     model_version: str
 
 
-@router.post("/", response_model=CreateStudentResponse)
+@router.post(
+    "/", response_model=CreateStudentResponse, dependencies=[Depends(require_admin)]
+)
 async def create_student(
     student: CreateStudentRequest,
     db: Session = Depends(get_db),
@@ -66,7 +67,11 @@ class GetListStudentsResponse(BaseModel):
     data: list[GetListStudentResponse]
 
 
-@router.get("/", response_model=GetListStudentsResponse)
+@router.get(
+    "/",
+    response_model=GetListStudentsResponse,
+    dependencies=[Depends(get_current_user)],
+)
 async def get_all_students(
     sort: SortType | None = Query(
         None,
@@ -79,6 +84,22 @@ async def get_all_students(
     db: Session = Depends(get_db),
 ):
     students = fetch_all_students(db=db, sort=sort, search=search)
+    return GetListStudentsResponse(
+        data=[GetListStudentResponse.model_validate(student) for student in students]
+    )
+
+
+# Для каждого студента из его файлов строится цифровой профиль студента
+@router.get(
+    "/create-profiles",
+    response_model=GetListStudentsResponse,
+    dependencies=[Depends(require_admin)],
+)
+async def create_student_profiles(
+    db: Session = Depends(get_db),
+):
+    create_student_profiles_in_db(db=db)
+    students = fetch_all_students(db=db, sort=None, search=None)
     return GetListStudentsResponse(
         data=[GetListStudentResponse.model_validate(student) for student in students]
     )
@@ -103,7 +124,11 @@ class GetStudentResponse(BaseModel):
     files: list[StudentFileResponse] = []
 
 
-@router.get("/{student_id}", response_model=GetStudentResponse)
+@router.get(
+    "/{student_id}",
+    response_model=GetStudentResponse,
+    dependencies=[Depends(get_current_user)],
+)
 async def get_student(
     student_id: int,
     db: Session = Depends(get_db),
@@ -145,7 +170,11 @@ class UpdateStudentResponse(CreateStudentResponse):
     model_version: str
 
 
-@router.patch("/{student_id}", response_model=UpdateStudentResponse)
+@router.patch(
+    "/{student_id}",
+    response_model=UpdateStudentResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def update_student(
     student_id: int,
     student: UpdateStudentRequest,
@@ -166,7 +195,11 @@ class GetEchoResponse(BaseModel):
     detail: str
 
 
-@router.delete("/{student_id}", response_model=GetEchoResponse)
+@router.delete(
+    "/{student_id}",
+    response_model=GetEchoResponse,
+    dependencies=[Depends(require_admin)],
+)
 async def delete_student(
     student_id: int,
     db: Session = Depends(get_db),

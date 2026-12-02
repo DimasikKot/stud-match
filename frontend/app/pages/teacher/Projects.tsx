@@ -170,6 +170,7 @@ export function Projects() {
               }
               placeholder="Название проекта"
             />
+
             <InputUI
               value={form.description}
               onChange={(event) =>
@@ -186,6 +187,7 @@ export function Projects() {
             <div className="flex gap-3">
               <div className="flex-1">
                 <TextUI variant="label">Минимум студентов</TextUI>
+
                 <InputUI
                   value={form.minStudents}
                   onChange={(event) =>
@@ -197,8 +199,10 @@ export function Projects() {
                   placeholder="Не задано"
                 />
               </div>
+
               <div className="flex-1">
                 <TextUI variant="label">Максимум студентов</TextUI>
+
                 <InputUI
                   value={form.maxStudents}
                   onChange={(event) =>
@@ -214,6 +218,7 @@ export function Projects() {
 
             <div>
               <TextUI variant="label">Навыки</TextUI>
+
               <SkillsPicker
                 skills={skills}
                 value={form.skillLevels}
@@ -231,6 +236,7 @@ export function Projects() {
               >
                 {isSaving ? "Сохранение..." : "Сохранить"}
               </ButtonUI>
+
               <ButtonUI
                 variant="secondary"
                 onClick={() => {
@@ -269,17 +275,21 @@ export function Projects() {
               <TextUI variant="normal" title={project.name}>
                 <span className="line-clamp-1">{project.name}</span>
               </TextUI>
+
               <TextUI variant="desc" className="mt-1 line-clamp-3">
                 {project.description}
               </TextUI>
+
               <TextUI variant="desc" className="mt-1">
                 Обновлён:{" "}
                 {new Date(project.updated_at).toLocaleDateString("ru-RU")}
               </TextUI>
-              <div className="flex gap-1 mt-2">
+
+              <div className="flex gap-1 justify-between mt-2">
                 <ButtonUI variant="link" onClick={() => openEditForm(project)}>
                   Изменить
                 </ButtonUI>
+
                 <ButtonUI
                   variant="link"
                   onClick={() => handleDelete(project.id)}

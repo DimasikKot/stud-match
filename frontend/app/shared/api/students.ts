@@ -49,3 +49,15 @@ export const fetchStudent = async (
     throw error;
   }
 };
+
+export const createStudentProfiles = async (): Promise<StudentListResponse> => {
+  try {
+    const { data } = await api.get<StudentListResponse>(
+      "/students/create-profiles",
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};

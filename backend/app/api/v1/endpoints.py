@@ -1,4 +1,5 @@
 from app.api.v1.routers import (
+    distributions,
     files,
     healths,
     projects,
@@ -18,6 +19,7 @@ api_router.include_router(users.router)
 api_router.include_router(skills.router)
 api_router.include_router(students.router)
 api_router.include_router(projects.router)
+api_router.include_router(distributions.router)
 api_router.include_router(rustfs_objects.router)
 api_router.include_router(rustfs_objects.internal_router)
 api_router.include_router(zips.router)

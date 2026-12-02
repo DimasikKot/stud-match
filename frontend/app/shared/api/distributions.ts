@@ -1,0 +1,109 @@
+import api, { errorValidate } from "@/shared/api/axios";
+
+export type DistributionStatusValue =
+  "not_started" | "queued" | "distributing" | "distributed" | "failed";
+
+export interface DistributionResponse {
+  id: number;
+  name: string;
+  status: DistributionStatusValue;
+  selected_project_ids: number[];
+  selected_student_ids: number[];
+  selected_teacher_ids: number[];
+  result_set: Record<string, unknown> | unknown[];
+  model_version: string;
+  updated_at: string;
+}
+
+export interface DistributionListResponse {
+  data: DistributionResponse[];
+}
+
+export interface DistributionRequest {
+  name: string;
+  selected_project_ids: number[];
+  selected_student_ids: number[];
+  selected_teacher_ids: number[];
+}
+
+export const fetchDistributions =
+  async (): Promise<DistributionListResponse> => {
+    try {
+      const { data } =
+        await api.get<DistributionListResponse>("/distributions/");
+      return data;
+    } catch (error) {
+      errorValidate(error);
+      throw error;
+    }
+  };
+
+export const fetchDistribution = async (
+  distributionId: number,
+): Promise<DistributionResponse> => {
+  try {
+    const { data } = await api.get<DistributionResponse>(
+      `/distributions/${distributionId}`,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const createDistribution = async (
+  payload: DistributionRequest,
+): Promise<DistributionResponse> => {
+  try {
+    const { data } = await api.post<DistributionResponse>(
+      "/distributions/",
+      payload,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const updateDistribution = async (
+  distributionId: number,
+  payload: Partial<DistributionRequest>,
+): Promise<DistributionResponse> => {
+  try {
+    const { data } = await api.patch<DistributionResponse>(
+      `/distributions/${distributionId}`,
+      payload,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const deleteDistribution = async (
+  distributionId: number,
+): Promise<void> => {
+  try {
+    await api.delete(`/distributions/${distributionId}`);
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const runDistribution = async (
+  distributionId: number,
+): Promise<DistributionResponse> => {
+  try {
+    const { data } = await api.post<DistributionResponse>(
+      `/distributions/${distributionId}/run`,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};

@@ -1,8 +1,9 @@
+import math
 from typing import Any, Literal
 
-from app.core.db import StudentDB
+from app.core.db import FileDB, FileStatus, StudentDB
 from fastapi import HTTPException
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 
 
 def fetch_student_db_by_id(db: Session, student_id: int):
@@ -49,6 +50,72 @@ def update_student_by_id(
     return student_db
 
 
+_PROFILE_FILE_STATUSES = {
+    FileStatus.APPLIED,
+    FileStatus.DELETED_FROM_RUSTFS,
+}
+
+
+def _skill_value(raw_value: Any) -> float | None:
+    if isinstance(raw_value, dict):
+        raw_value = raw_value.get("value")
+    if isinstance(raw_value, bool):
+        return None
+    if isinstance(raw_value, str):
+        try:
+            raw_value = float(raw_value)
+        except ValueError:
+            return None
+    if not isinstance(raw_value, (int, float)):
+        return None
+
+    value = float(raw_value)
+    if not math.isfinite(value):
+        return None
+    return min(1.0, max(0.0, value))
+
+
+def _student_skills(student_db: StudentDB) -> dict[str, float]:
+    skills: dict[str, float] = {}
+
+    for file_db in student_db.files:
+        rustfs_object = file_db.rustfs_object
+        if rustfs_object.status not in _PROFILE_FILE_STATUSES:
+            continue
+
+        feature_set = rustfs_object.feature_set
+        file_skills = (
+            feature_set.get("skills") if isinstance(feature_set, dict) else None
+        )
+        if not isinstance(file_skills, dict):
+            continue
+
+        for raw_name, raw_skill in file_skills.items():
+            if not isinstance(raw_name, str):
+                continue
+            name = " ".join(raw_name.split())[:64]
+            value = _skill_value(raw_skill)
+            if not name or value is None:
+                continue
+            if value > skills.get(name, -1.0):
+                skills[name] = value
+
+    return dict(sorted(skills.items()))
+
+
+def create_student_profiles_in_db(db: Session) -> None:
+    students = (
+        db.query(StudentDB)
+        .options(selectinload(StudentDB.files).selectinload(FileDB.rustfs_object))
+        .all()
+    )
+
+    for student_db in students:
+        student_db.skills_set = _student_skills(student_db)
+
+    db.commit()
+
+
 SortType = Literal[
     "fullname_asc",
     "fullname_desc",
@@ -57,8 +124,8 @@ SortType = Literal[
 
 def fetch_all_students(
     db: Session,
-    sort: SortType | None,
-    search: str | None,
+    sort: SortType | None = None,
+    search: str | None = None,
 ) -> list[StudentDB]:
     """Получение списка студентов"""
 

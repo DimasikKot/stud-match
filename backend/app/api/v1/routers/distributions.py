@@ -1,0 +1,178 @@
+from datetime import datetime
+from typing import Any
+
+from app.core.database import get_db
+from app.core.db import DistributionStatus, UserDB
+from app.services import distribution as distribution_service
+from app.services.get_user import get_current_user
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
+
+router = APIRouter(
+    prefix="/distributions",
+    tags=["Distributions"],
+    dependencies=[Depends(get_current_user)],
+)
+
+
+class DistributionRequest(BaseModel):
+    name: str
+    selected_project_ids: list[int] = Field(default_factory=list)
+    selected_student_ids: list[int] = Field(default_factory=list)
+    selected_teacher_ids: list[int] = Field(default_factory=list)
+
+    @field_validator("name")
+    def validate_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise HTTPException(
+                status_code=400, detail="Название не должно быть пустым"
+            )
+        if len(value) > 255:
+            raise HTTPException(
+                status_code=400,
+                detail="Название не должно превышать 255 символов",
+            )
+        return value
+
+
+class UpdateDistributionRequest(BaseModel):
+    name: str | None = None
+    selected_project_ids: list[int] | None = None
+    selected_student_ids: list[int] | None = None
+    selected_teacher_ids: list[int] | None = None
+
+    @field_validator("name")
+    def validate_name(cls, value: str | None) -> str | None:
+        if value is None:
+            return value
+        value = value.strip()
+        if not value:
+            raise HTTPException(
+                status_code=400, detail="Название не должно быть пустым"
+            )
+        if len(value) > 255:
+            raise HTTPException(
+                status_code=400,
+                detail="Название не должно превышать 255 символов",
+            )
+        return value
+
+
+class DistributionResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
+    id: int
+    name: str
+    status: DistributionStatus
+    selected_project_ids: list[int]
+    selected_student_ids: list[int]
+    selected_teacher_ids: list[int]
+    result_set: dict[str, Any] | list[Any]
+    model_version: str
+    updated_at: datetime
+
+
+class DistributionListResponse(BaseModel):
+    data: list[DistributionResponse]
+
+
+class MessageResponse(BaseModel):
+    success: bool
+    detail: str
+
+
+@router.post("/", response_model=DistributionResponse)
+async def create_distribution(
+    request: DistributionRequest,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distribution_db = distribution_service.create_distribution(
+        db=db,
+        user_id=user.id,
+        name=request.name,
+        project_ids=request.selected_project_ids,
+        student_ids=request.selected_student_ids,
+        teacher_ids=request.selected_teacher_ids,
+    )
+    return DistributionResponse.model_validate(distribution_db)
+
+
+@router.get("/", response_model=DistributionListResponse)
+async def get_distributions(
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distributions = distribution_service.fetch_distributions_by_user_id(
+        db=db,
+        user_id=user.id,
+    )
+    return DistributionListResponse(
+        data=[
+            DistributionResponse.model_validate(distribution)
+            for distribution in distributions
+        ]
+    )
+
+
+@router.get("/{distribution_id}", response_model=DistributionResponse)
+async def get_distribution(
+    distribution_id: int,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distribution_db = distribution_service.fetch_distribution_by_id(
+        db=db,
+        distribution_id=distribution_id,
+        user_id=user.id,
+    )
+    return DistributionResponse.model_validate(distribution_db)
+
+
+@router.patch("/{distribution_id}", response_model=DistributionResponse)
+async def update_distribution(
+    distribution_id: int,
+    request: UpdateDistributionRequest,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distribution_db = distribution_service.update_distribution_by_id(
+        db=db,
+        distribution_id=distribution_id,
+        user_id=user.id,
+        name=request.name,
+        project_ids=request.selected_project_ids,
+        student_ids=request.selected_student_ids,
+        teacher_ids=request.selected_teacher_ids,
+    )
+    return DistributionResponse.model_validate(distribution_db)
+
+
+@router.delete("/{distribution_id}", response_model=MessageResponse)
+async def delete_distribution(
+    distribution_id: int,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distribution_service.delete_distribution_by_id(
+        db=db,
+        distribution_id=distribution_id,
+        user_id=user.id,
+    )
+    return MessageResponse(detail="Распределение успешно удалено!", success=True)
+
+
+@router.post("/{distribution_id}/run", response_model=DistributionResponse)
+async def run_distribution(
+    distribution_id: int,
+    db: Session = Depends(get_db),
+    user: UserDB = Depends(get_current_user),
+):
+    distribution_db = distribution_service.run_distribution(
+        db=db,
+        distribution_id=distribution_id,
+        user_id=user.id,
+    )
+    return DistributionResponse.model_validate(distribution_db)

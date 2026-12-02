@@ -1,14 +1,247 @@
 import time
+from typing import Any
 
 from app.core.database import SessionLocal
-from app.core.db import DistributionDB, DistributionStatus
+from app.core.db import (
+    DistributionDB,
+    DistributionStatus,
+    ProjectDB,
+    StudentDB,
+    UserDB,
+)
 from app.services import kafka
+from fastapi import HTTPException
+from fastapi import status as http_status
 from sqlalchemy.orm import Session
 
 
-def queue_not_extracted_objects(db: Session) -> int:
-    """Отправляет все rustfs_objects со статусом NOT_EXTRACTED
-    в топик features.tasks и переводит их в QUEUED."""
+def _unique_ids(ids: list[int]) -> list[int]:
+    return list(dict.fromkeys(ids))
+
+
+def _validate_student_ids(db: Session, student_ids: list[int]) -> None:
+    if not student_ids:
+        return
+
+    existing_ids = {
+        row[0]
+        for row in db.query(StudentDB.id).filter(StudentDB.id.in_(student_ids)).all()
+    }
+    missing_ids = [
+        student_id for student_id in student_ids if student_id not in existing_ids
+    ]
+    if missing_ids:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail=f"Студенты не найдены: {', '.join(map(str, missing_ids))}",
+        )
+
+
+def _validate_teacher_ids(db: Session, teacher_ids: list[int]) -> None:
+    if not teacher_ids:
+        return
+
+    existing_ids = {
+        row[0] for row in db.query(UserDB.id).filter(UserDB.id.in_(teacher_ids)).all()
+    }
+    missing_ids = [
+        teacher_id for teacher_id in teacher_ids if teacher_id not in existing_ids
+    ]
+    if missing_ids:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail=f"Преподаватели не найдены: {', '.join(map(str, missing_ids))}",
+        )
+
+
+def _validate_project_ids(
+    db: Session,
+    project_ids: list[int],
+    user_id: int,
+    teacher_ids: list[int],
+) -> None:
+    if not project_ids:
+        return
+
+    projects = db.query(ProjectDB).filter(ProjectDB.id.in_(project_ids)).all()
+    projects_by_id = {project.id: project for project in projects}
+    missing_ids = [
+        project_id for project_id in project_ids if project_id not in projects_by_id
+    ]
+    if missing_ids:
+        raise HTTPException(
+            status_code=http_status.HTTP_400_BAD_REQUEST,
+            detail=f"Проекты не найдены: {', '.join(map(str, missing_ids))}",
+        )
+
+    allowed_owner_ids = {user_id, *teacher_ids}
+    forbidden_ids = [
+        project_id
+        for project_id in project_ids
+        if projects_by_id[project_id].user_id not in allowed_owner_ids
+    ]
+    if forbidden_ids:
+        raise HTTPException(
+            status_code=http_status.HTTP_403_FORBIDDEN,
+            detail=f"Нет доступа к проектам: {', '.join(map(str, forbidden_ids))}",
+        )
+
+
+def _validate_distribution_selection(
+    db: Session,
+    user_id: int,
+    project_ids: list[int],
+    student_ids: list[int],
+    teacher_ids: list[int],
+) -> tuple[list[int], list[int], list[int]]:
+    project_ids = _unique_ids(project_ids)
+    student_ids = _unique_ids(student_ids)
+    teacher_ids = _unique_ids(teacher_ids)
+
+    _validate_student_ids(db, student_ids)
+    _validate_teacher_ids(db, teacher_ids)
+    _validate_project_ids(db, project_ids, user_id, teacher_ids)
+
+    return project_ids, student_ids, teacher_ids
+
+
+def fetch_distributions_by_user_id(
+    db: Session,
+    user_id: int,
+) -> list[DistributionDB]:
+    return (
+        db.query(DistributionDB)
+        .filter(DistributionDB.user_id == user_id)
+        .order_by(DistributionDB.updated_at.desc(), DistributionDB.id.desc())
+        .all()
+    )
+
+
+def fetch_distribution_by_id(
+    db: Session,
+    distribution_id: int,
+    user_id: int,
+) -> DistributionDB:
+    distribution = (
+        db.query(DistributionDB)
+        .filter(
+            DistributionDB.id == distribution_id,
+            DistributionDB.user_id == user_id,
+        )
+        .first()
+    )
+    if distribution is None:
+        raise HTTPException(
+            status_code=http_status.HTTP_404_NOT_FOUND,
+            detail="Распределение не найдено",
+        )
+    return distribution
+
+
+def create_distribution(
+    db: Session,
+    user_id: int,
+    name: str,
+    project_ids: list[int],
+    student_ids: list[int],
+    teacher_ids: list[int],
+) -> DistributionDB:
+    project_ids, student_ids, teacher_ids = _validate_distribution_selection(
+        db=db,
+        user_id=user_id,
+        project_ids=project_ids,
+        student_ids=student_ids,
+        teacher_ids=teacher_ids,
+    )
+
+    distribution = DistributionDB(
+        user_id=user_id,
+        name=name,
+        selected_project_ids=project_ids,
+        selected_student_ids=student_ids,
+        selected_teacher_ids=teacher_ids,
+    )
+    db.add(distribution)
+    db.commit()
+    db.refresh(distribution)
+    return distribution
+
+
+def update_distribution_by_id(
+    db: Session,
+    distribution_id: int,
+    user_id: int,
+    name: str | None = None,
+    project_ids: list[int] | None = None,
+    student_ids: list[int] | None = None,
+    teacher_ids: list[int] | None = None,
+) -> DistributionDB:
+    distribution = fetch_distribution_by_id(db, distribution_id, user_id)
+
+    new_project_ids = (
+        project_ids
+        if project_ids is not None
+        else distribution.selected_project_ids or []
+    )
+    new_student_ids = (
+        student_ids
+        if student_ids is not None
+        else distribution.selected_student_ids or []
+    )
+    new_teacher_ids = (
+        teacher_ids
+        if teacher_ids is not None
+        else distribution.selected_teacher_ids or []
+    )
+
+    new_project_ids, new_student_ids, new_teacher_ids = (
+        _validate_distribution_selection(
+            db=db,
+            user_id=user_id,
+            project_ids=new_project_ids,
+            student_ids=new_student_ids,
+            teacher_ids=new_teacher_ids,
+        )
+    )
+
+    if name is not None:
+        distribution.name = name
+    distribution.selected_project_ids = new_project_ids
+    distribution.selected_student_ids = new_student_ids
+    distribution.selected_teacher_ids = new_teacher_ids
+
+    db.commit()
+    db.refresh(distribution)
+    return distribution
+
+
+def delete_distribution_by_id(
+    db: Session,
+    distribution_id: int,
+    user_id: int,
+) -> None:
+    distribution = fetch_distribution_by_id(db, distribution_id, user_id)
+    db.delete(distribution)
+    db.commit()
+
+
+def _distribution_task_payload(distribution: DistributionDB) -> dict[str, Any]:
+    return {
+        "distribution_id": distribution.id,
+        "selected_student_ids": distribution.selected_student_ids,
+        "selected_teacher_ids": distribution.selected_teacher_ids,
+        "selected_project_ids": distribution.selected_project_ids,
+    }
+
+
+def _send_distribution_task(distribution: DistributionDB) -> None:
+    kafka.produce(
+        kafka.settings.KAFKA_DIST_TASKS_TOPIC,
+        _distribution_task_payload(distribution),
+    )
+
+
+def queue_not_started_distributions(db: Session) -> int:
     distributions = (
         db.query(DistributionDB)
         .filter(DistributionDB.status == DistributionStatus.NOT_STARTED)
@@ -17,15 +250,7 @@ def queue_not_extracted_objects(db: Session) -> int:
     queued = 0
     for distribution in distributions:
         try:
-            kafka.produce(
-                kafka.settings.KAFKA_DIST_TASKS_TOPIC,
-                {
-                    "distribution_id": distribution.id,
-                    "selected_student_ids": distribution.selected_student_ids,
-                    "selected_teacher_ids": distribution.selected_teacher_ids,
-                    "selected_project_ids": distribution.selected_project_ids,
-                },
-            )
+            _send_distribution_task(distribution)
         except Exception as exc:
             print(
                 f"[kafka] distribution tasks: не удалось отправить "
@@ -37,6 +262,36 @@ def queue_not_extracted_objects(db: Session) -> int:
         queued += 1
     db.commit()
     return queued
+
+
+def run_distribution(
+    db: Session,
+    distribution_id: int,
+    user_id: int,
+) -> DistributionDB:
+    distribution = fetch_distribution_by_id(db, distribution_id, user_id)
+
+    if distribution.status in {
+        DistributionStatus.QUEUED,
+        DistributionStatus.DISTRIBUTING,
+    }:
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail="Распределение уже выполняется",
+        )
+
+    try:
+        _send_distribution_task(distribution)
+    except Exception as exc:
+        raise HTTPException(
+            status_code=http_status.HTTP_502_BAD_GATEWAY,
+            detail=f"Не удалось отправить распределение в Kafka: {exc}",
+        ) from exc
+
+    distribution.status = DistributionStatus.QUEUED
+    db.commit()
+    db.refresh(distribution)
+    return distribution
 
 
 def apply_distribution_result(payload: dict) -> bool:
