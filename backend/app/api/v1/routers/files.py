@@ -1,6 +1,6 @@
 from app.core.database import get_db
 from app.core.db import FileDB
-from app.services import file, rustfs_object
+from app.services import file
 from app.services.get_user import require_admin
 from fastapi import (
     APIRouter,
@@ -94,4 +94,4 @@ def delete_file(
     db: Session = Depends(get_db),
 ):
     file.delete_file_by_id(db, file_id)
-    return MessageResponse(detail="Файл успешно удален!", success=True)
+    return MessageResponse(detail="Файл успешно удален из RustFS!", success=True)

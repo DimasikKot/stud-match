@@ -88,7 +88,7 @@ def _delete_rustfs_object_if_orphan(db: Session, rustfs_object: RustfsObjectDB) 
 
     object_key = rustfs_object.object_key
     bucket = rustfs_object.bucket
-    db.delete(rustfs_object)
+    rustfs_object.status = FileStatus.DELETED_FROM_RUSTFS
     db.commit()
     _delete_s3_object(object_key, bucket)
 
@@ -366,8 +366,5 @@ def guess_content_type(file_db: FileDB) -> str:
 def delete_file_by_id(db: Session, file_id: int) -> None:
     file_db = fetch_file_by_id(db, file_id)
     rustfs_object = file_db.rustfs_object
-
-    db.delete(file_db)
-    db.commit()
 
     _delete_rustfs_object_if_orphan(db, rustfs_object)
