@@ -75,7 +75,13 @@ def parse_skills(answer: str) -> dict[str, dict[str, float]]:
     end = answer.rfind("}")
     if start == -1 or end <= start:
         raise ValueError("в ответе модели нет JSON")
-    data = json.loads(answer[start : end + 1])
+    for i in range(5):
+        data = json.loads(answer[start : end + 1])
+        if isinstance(data, dict):
+            break
+        answer = answer[:-1]
+        end = answer.rfind("}")
+
     if not isinstance(data, dict):
         raise ValueError("ответ модели не является объектом")
 
@@ -102,7 +108,9 @@ def parse_skills(answer: str) -> dict[str, dict[str, float]]:
     return skills
 
 
-def extract_chunk_skills(chunk: str) -> dict[str, dict[str, float]]:
+def extract_chunk_skills(
+    chunk: str, rustfs_object_id: int, index: int, num_chunks: int
+) -> dict[str, dict[str, float]]:
     tokenizer, model = llm["tokenizer"], llm["model"]
     messages = [
         {"role": "system", "content": SYSTEM_PROMPT},
@@ -124,11 +132,18 @@ def extract_chunk_skills(chunk: str) -> dict[str, dict[str, float]]:
     answer = tokenizer.decode(
         output[0][inputs["input_ids"].shape[1] :], skip_special_tokens=True
     )
-    print(f"LLM response for chunk: {answer}\n", flush=True)
     parsed = parse_skills(answer)
+
+    print("\n\t" + "-" * 80 + "\n", flush=True)
+    print(f"Object ID: {rustfs_object_id}, Chunk {index}/{num_chunks}\n", flush=True)
+    print("\n\t" + "-" * 40 + "\n", flush=True)
+    print(f"LLM response: {answer}\n", flush=True)
+    print("\n\t" + "-" * 40 + "\n", flush=True)
     print(f"Parsed skills: {json.dumps(parsed, ensure_ascii=False)}\n", flush=True)
+    print("\n\t" + "-" * 40 + "\n", flush=True)
     print(f"Raw chunk: {chunk}\n", flush=True)
-    print("\n" + "-" * 80 + "\n", flush=True)
+    print("\n\t" + "-" * 80 + "\n", flush=True)
+
     return parsed
 
 

@@ -16,6 +16,8 @@ def extract_text(extension: str, content: bytes) -> str:
         text = _pdf_text(content)
     elif ext == ".docx":
         text = _docx_text(content)
+    elif ext in (".txt", ".md"):
+        text = content.decode("utf-8", errors="ignore")
     else:
         raise SkippedFile(f"расширение {ext or 'отсутствует'} не поддерживается")
 

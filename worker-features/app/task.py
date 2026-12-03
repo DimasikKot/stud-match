@@ -45,7 +45,6 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         f"[features] Processing object {rustfs_object_id} with extension {extension}, model version: {MODEL_VERSION}",
         flush=True,
     )
-    meta = {"extension": extension, "extracted_at": datetime.now().isoformat()}
 
     try:
         url = f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}"
@@ -77,7 +76,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         payload = _result(
             rustfs_object_id,
             "failed",
-            {**meta, "error": str(exc) or type(exc).__name__},
+            {"error": str(exc) or type(exc).__name__},
         )
 
     try:
@@ -102,22 +101,25 @@ def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:
         split_chunks(text, settings.CHUNK_CHARS, settings.CHUNK_OVERLAP_CHARS),
         settings.MAX_CHUNKS_PER_FILE,
     )
+    num_chunks = len(chunks)
     per_chunk: list[dict] = []
     failed = 0
     for index, chunk in enumerate(chunks, start=1):
         try:
-            per_chunk.append(extract_chunk_skills(chunk))
+            per_chunk.append(
+                extract_chunk_skills(chunk, rustfs_object_id, index, num_chunks)
+            )
         except ValueError as exc:
             failed += 1
             print(
-                f"[features] object {rustfs_object_id} chunk {index}/{len(chunks)}: "
+                f"[features] object {rustfs_object_id} chunk {index}/{num_chunks}: "
                 f"невалидный ответ модели: {exc}",
                 f"raw: {chunk}",
                 flush=True,
             )
     if chunks and failed == len(chunks):
         raise RuntimeError("модель не вернула валидный JSON ни для одного чанка")
-    return merge_skills(per_chunk), len(chunks), failed
+    return merge_skills(per_chunk), num_chunks, failed
 
 
 def read_content(rustfs_object_id: int) -> bytes:
