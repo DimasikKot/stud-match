@@ -5,6 +5,7 @@ import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { IconUI } from "@/shared/components/UI/IconUI";
 import { TooltipUI } from "@/shared/components/UI/TooltipUI";
 import type { RustfsObjectResponse } from "@/shared/api/rustfsObjects";
+import { formatSize } from "@/shared/utils/size";
 
 export const RustfsObjectCard = ({
   file,
@@ -51,6 +52,7 @@ export const RustfsObjectCard = ({
               <ButtonUI
                 onClick={onDownloadClick}
                 variant="icon"
+                tooltip={formatSize(file.size)}
                 className="flex-max -mx-2 my-1 text-left"
               >
                 <IconUI name="download" />
@@ -68,7 +70,7 @@ export const RustfsObjectCard = ({
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
-            title={file.status + " " + file.updated_at}
+            title={file.status + " " + file.id + " " + file.updated_at}
             className={
               file.status === "extracted"
                 ? "text-green-500"
@@ -102,9 +104,10 @@ export const RustfsObjectCard = ({
             <ButtonUI
               onClick={onDownloadClick}
               variant="icon"
+              tooltip={formatSize(file.size)}
               className="flex-max text-left"
             >
-              <div className="select-none material-icons">download</div>
+              <IconUI name="download" />
             </ButtonUI>
 
             <TextUI
@@ -119,9 +122,10 @@ export const RustfsObjectCard = ({
               <ButtonUI
                 onClick={onDeleteClick}
                 variant="icon"
+                tooltip="Удалить файл"
                 className="flex-max text-right text-red-600 hover:text-red-800"
               >
-                <div className="select-none material-icons">delete</div>
+                <IconUI name="delete" />
               </ButtonUI>
             </div>
           </div>

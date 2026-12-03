@@ -24,6 +24,7 @@ class RustfsObjectListResponse(BaseModel):
     id: int
     object_key: str
     extension: str
+    size: int
     filename: str
     status: FileStatus
     feature_set: dict[str, Any]
@@ -53,6 +54,7 @@ async def get_rustfs_objects(
                 id=rustfs_object.id,
                 object_key=rustfs_object.object_key,
                 extension=rustfs_object.extension,
+                size=rustfs_object.size,
                 filename=rustfs_object.filename,
                 status=rustfs_object.status,
                 feature_set=rustfs_object.feature_set,
@@ -168,7 +170,15 @@ async def update_rustfs_object_status(
     rustfs_object_id: int,
     db: Session = Depends(get_db),
 ):
+    rustfs_object_db = rustfs_object.fetch_rustfs_object_by_id(db, rustfs_object_id)
+    previous_status = rustfs_object_db.status.value if rustfs_object_db.status else None
+    model_version = rustfs_object_db.model_version
     success = rustfs_object.update_rustfs_object(
         rustfs_object_id, db, FileStatus.EXTRACTING
     )
-    return MessageResponse(detail="Статус обновлен", success=success)
+    return {
+        "detail": "Статус обновлен",
+        "success": success,
+        "status": previous_status,
+        "model_version": model_version,
+    }

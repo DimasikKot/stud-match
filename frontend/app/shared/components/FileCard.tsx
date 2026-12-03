@@ -4,14 +4,8 @@ import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
 import { TooltipUI } from "./UI/TooltipUI";
-
-export interface FileCardFile {
-  id: number;
-  name: string;
-  status: string;
-  student_fullname: string | null;
-  feature_set?: Record<string, unknown>;
-}
+import type { FileResponse } from "@/shared/api/file";
+import { formatSize } from "../utils/size";
 
 export const FileCard = ({
   file,
@@ -20,13 +14,15 @@ export const FileCard = ({
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
 }: {
-  file: FileCardFile;
+  file: FileResponse;
   onClick?: () => void;
   onDownloadClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }) => {
-  const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
+  const featuresText = file.skills_vector
+    ? JSON.stringify(file.skills_vector)
+    : "";
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
@@ -56,6 +52,7 @@ export const FileCard = ({
           <ButtonUI
             onClick={onDownloadClick}
             variant="icon"
+            tooltip={formatSize(file.size)}
             className="flex-max -mx-2 my-1 text-left"
           >
             <IconUI name="download" />
@@ -64,6 +61,7 @@ export const FileCard = ({
           <ButtonUI
             onClick={onDeleteClick}
             variant="icon"
+            tooltip="Удалить файл"
             className="flex-max -mx-2 my-1 text-right text-red-600 hover:text-red-800"
           >
             <IconUI name="delete" />
@@ -71,7 +69,7 @@ export const FileCard = ({
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
-            title={file.status}
+            title={file.status + " " + file.id}
             className={
               file.status === "extracted"
                 ? "text-green-500"

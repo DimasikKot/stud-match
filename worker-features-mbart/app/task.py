@@ -11,7 +11,11 @@ from kafka import KafkaProducer
 
 class TaskResponse:
     def __init__(
-        self, rustfs_object_id: int, status: str, feature_set: dict, model_version: str
+        self,
+        rustfs_object_id: int,
+        status: str,
+        feature_set: dict | None,
+        model_version: str,
     ):
         self.rustfs_object_id = rustfs_object_id
         self.status = status
@@ -28,7 +32,7 @@ def _ssl_context(url: str) -> ssl.SSLContext | None:
     return context
 
 
-def _result(rustfs_object_id: int, status: str, feature_set: dict) -> dict:
+def _result(rustfs_object_id: int, status: str, feature_set: dict | None) -> dict:
     return TaskResponse(
         rustfs_object_id=rustfs_object_id,
         status=status,
@@ -54,21 +58,24 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         if not body.get("success"):
             raise RuntimeError(f"backend ответил success=false: {body}")
 
-        try:
-            text = extract_text(extension, read_content(rustfs_object_id))
-        except SkippedFile as skipped:
-            payload = _result(
-                rustfs_object_id,
-                "skipped",
-                {"skills": {}, "skipped": str(skipped)},
-            )
+        if _already_extracted(body):
+            payload = _result(rustfs_object_id, "extracted", None)
         else:
-            skills = analyze_text(rustfs_object_id, text)
-            payload = _result(
-                rustfs_object_id,
-                "extracted",
-                {"skills": skills},
-            )
+            try:
+                text = extract_text(extension, read_content(rustfs_object_id))
+            except SkippedFile as skipped:
+                payload = _result(
+                    rustfs_object_id,
+                    "skipped",
+                    {"skills": {}, "skipped": str(skipped)},
+                )
+            else:
+                skills = analyze_text(rustfs_object_id, text)
+                payload = _result(
+                    rustfs_object_id,
+                    "extracted",
+                    {"skills": skills},
+                )
     except Exception as exc:
         print(f"[features-mbart] object {rustfs_object_id} failed: {exc}", flush=True)
         payload = _result(
@@ -88,6 +95,19 @@ def task(producer: KafkaProducer, task: dict) -> bool:
             flush=True,
         )
         return False
+
+
+def _already_extracted(body: dict) -> bool:
+    """True, если объект уже извлечён этой же версией модели.
+
+    В БД model_version хранится как '<дата время> <MODEL_VERSION>',
+    поэтому сравниваем часть после первых двух слов."""
+    if body.get("status") != "extracted":
+        return False
+    stored = body.get("model_version") or ""
+    parts = stored.split(" ", 2)
+    version = parts[2] if len(parts) == 3 else stored
+    return version == MODEL_VERSION
 
 
 def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:

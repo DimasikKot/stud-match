@@ -7,6 +7,7 @@ export const ButtonUI = ({
   variant = "primary",
   className: customClassName,
   title,
+  tooltip,
   disabled = false,
   hidden = false,
   children,
@@ -15,6 +16,7 @@ export const ButtonUI = ({
   variant?: "primary" | "secondary" | "link" | "icon";
   className?: string;
   title?: string;
+  tooltip?: string;
   disabled?: boolean;
   hidden?: boolean;
   children: React.ReactNode;
@@ -40,6 +42,7 @@ export const ButtonUI = ({
           event.preventDefault(); // Отменяем дефолтное поведение
         }}
         disabled={disabled}
+        title={tooltip}
         className={className}
       >
         {title && <span className="sr-only">{title}</span>}

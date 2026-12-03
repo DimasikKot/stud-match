@@ -1,19 +1,12 @@
 import api, { errorValidate } from "@/shared/api/axios";
 import type { ZipResponse } from "@/shared/api/zips";
-
-export const FileStatus = {
-  NotExtracted: "not_extracted",
-  Queued: "queued",
-  Extracting: "extracting",
-  Extracted: "extracted",
-  Applied: "applied",
-} as const;
+import { RustfsObjectStatus } from "@/shared/api/rustfsObjects";
 
 export interface FileResponse {
   id: number;
   name: string;
   size: number;
-  status: (typeof FileStatus)[keyof typeof FileStatus];
+  status: (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
   skills_vector: Record<string, unknown>;
   zip_id: number;
   student_fullname: string | null;
@@ -43,7 +36,7 @@ export const uploadFiles = async (
   items.sort((a, b) => a.file.size - b.file.size);
 
   const batches: (typeof items)[] = [];
-  let current: (typeof items)[] = [];
+  let current: (typeof items)[number][] = [];
   let currentSize = 0;
   for (const item of items) {
     if (item.file.size > UPLOAD_BATCH_LIMIT) {
