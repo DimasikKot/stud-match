@@ -56,13 +56,7 @@ export const RustfsObjectsModal = ({
               {objects.map((object) => (
                 <div key={object.id} className="flex flex-col gap-1">
                   <RustfsObjectCard
-                    file={{
-                      id: object.id,
-                      name: object.filename,
-                      status: object.status,
-                      student_fullname: object.model_version,
-                      feature_set: object.feature_set,
-                    }}
+                    file={object}
                     onClick={() =>
                       window.open(rustfsObjectViewUrl(object.id), "_blank")
                     }

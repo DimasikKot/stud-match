@@ -21,7 +21,8 @@ CREATE TABLE
     size INT NOT NULL,
     status file_status NOT NULL DEFAULT 'not_extracted',
     feature_set JSONB NOT NULL DEFAULT '{}',
-    model_version VARCHAR(64) NOT NULL DEFAULT '-'
+    model_version VARCHAR(64) NOT NULL DEFAULT '-',
+    updated_at TIMESTAMP NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   );
 
 CREATE INDEX rustfs_objects_status_idx ON rustfs_objects (status);

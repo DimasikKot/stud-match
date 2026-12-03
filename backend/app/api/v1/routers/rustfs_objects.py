@@ -1,4 +1,5 @@
 import mimetypes
+from datetime import timedelta
 from typing import Any
 
 from app.core.database import get_db
@@ -27,6 +28,7 @@ class RustfsObjectListResponse(BaseModel):
     status: FileStatus
     feature_set: dict[str, Any]
     model_version: str
+    updated_at: str
 
 
 class RustfsObjectListResponseData(BaseModel):
@@ -47,7 +49,18 @@ async def get_rustfs_objects(
     return RustfsObjectListResponseData(
         count=len(rustfs_objects_list),
         data=[
-            RustfsObjectListResponse.model_validate(rustfs_object)
+            RustfsObjectListResponse(
+                id=rustfs_object.id,
+                object_key=rustfs_object.object_key,
+                extension=rustfs_object.extension,
+                filename=rustfs_object.filename,
+                status=rustfs_object.status,
+                feature_set=rustfs_object.feature_set,
+                model_version=rustfs_object.model_version,
+                updated_at=(rustfs_object.updated_at + timedelta(hours=5)).strftime(
+                    "%Y-%m-%d %H:%M:%S"
+                ),
+            )
             for rustfs_object in rustfs_objects_list
         ],
     )

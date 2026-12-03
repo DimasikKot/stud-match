@@ -1,17 +1,10 @@
 import toast from "react-hot-toast";
 
 import { TextUI } from "@/shared/components/UI/TextUI";
-import { ButtonUI } from "./UI/ButtonUI";
-import { IconUI } from "./UI/IconUI";
-import { TooltipUI } from "./UI/TooltipUI";
-
-export interface RustfsObjectCardFile {
-  id: number;
-  name: string;
-  status: string;
-  student_fullname: string | null;
-  feature_set?: Record<string, unknown>;
-}
+import { ButtonUI } from "@/shared/components/UI/ButtonUI";
+import { IconUI } from "@/shared/components/UI/IconUI";
+import { TooltipUI } from "@/shared/components/UI/TooltipUI";
+import type { RustfsObjectResponse } from "@/shared/api/rustfsObjects";
 
 export const RustfsObjectCard = ({
   file,
@@ -20,7 +13,7 @@ export const RustfsObjectCard = ({
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
 }: {
-  file: RustfsObjectCardFile;
+  file: RustfsObjectResponse;
   onClick?: () => void;
   onDownloadClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
@@ -42,10 +35,10 @@ export const RustfsObjectCard = ({
           <div className="flex flex-1 min-w-0 max-h-12 flex-row items-center gap-2">
             <TextUI
               variant="subtitleL"
-              title={file.name}
+              title={file.filename}
               className="mt-1 line-clamp-1"
             >
-              {file.name}
+              {file.filename}
             </TextUI>
 
             {/* <TextUI variant="desc" className="flex items-end mt-0.5 h-min shrink-0">
@@ -53,7 +46,7 @@ export const RustfsObjectCard = ({
             </TextUI> */}
           </div>
 
-          {!file.student_fullname && (
+          {!file.model_version && (
             <>
               <ButtonUI
                 onClick={onDownloadClick}
@@ -75,7 +68,7 @@ export const RustfsObjectCard = ({
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
-            title={file.status}
+            title={file.status + " " + file.updated_at}
             className={
               file.status === "extracted"
                 ? "text-green-500"
@@ -101,7 +94,7 @@ export const RustfsObjectCard = ({
         </TooltipUI>
       )}
 
-      {file.student_fullname && (
+      {file.model_version && (
         <>
           <div className="w-full flex-1 border-b border-gray-300" />
 
@@ -116,10 +109,10 @@ export const RustfsObjectCard = ({
 
             <TextUI
               variant="desc"
-              title={file.student_fullname}
+              title={file.model_version}
               className="flex flex-1 text-center justify-center items-center line-clamp-1"
             >
-              {file.student_fullname}
+              {file.model_version}
             </TextUI>
 
             <div>

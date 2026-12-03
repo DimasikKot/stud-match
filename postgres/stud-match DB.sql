@@ -13,6 +13,7 @@ CREATE TYPE "file_status" AS ENUM (
   'extracting',
   'extracted',
   'failed',
+  'skipped',
   'applied',
   'deleted_from_rustfs'
 );
@@ -73,7 +74,8 @@ CREATE TABLE
     "size" INT NOT NULL,
     "status" file_status NOT NULL DEFAULT 'not_extracted',
     "feature_set" JSONB NOT NULL DEFAULT '{}',
-    "model_version" "VARCHAR(64)" NOT NULL DEFAULT '-'
+    "model_version" "VARCHAR(64)" NOT NULL DEFAULT '-',
+    "updated_at" TIMESTAMP NOT NULL DEFAULT (CURRENT_TIMESTAMP)
   );
 
 CREATE TABLE

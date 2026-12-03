@@ -180,6 +180,12 @@ class RustfsObjectDB(Base):
         default="-",
         server_default="-",
     )
+    updated_at: Mapped[datetime] = mapped_column(
+        TIMESTAMP,
+        nullable=False,
+        server_default=func.now(),
+        onupdate=func.now(),
+    )
     files: Mapped[list["FileDB"]] = relationship(
         back_populates="rustfs_object",
         cascade="all, delete-orphan",

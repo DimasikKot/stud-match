@@ -32,6 +32,7 @@ export interface RustfsObjectResponse {
   status: RustfsObjectStatusValue;
   feature_set: Record<string, unknown>;
   model_version: string;
+  updated_at: string;
 }
 
 export interface RustfsObjectsResponse {

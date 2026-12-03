@@ -18,6 +18,7 @@ Enum file_status {
   extracting            // извлекаются признаки
   extracted             // извлечены признаки
   failed                // ошибка извлечения
+  skipped               // пропущен (не подходит по критериям)
   applied               // учтён при формировании профиля студента (для пропуске при создании профиля)
   deleted_from_rustfs   // удалён из RustFS
 }
@@ -70,6 +71,7 @@ Table rustfs_objects {
   status file_status [not null, default: 'not_extracted']
   feature_set JSONB [not null, default: '{}'] // Набор признаков
   model_version VARCHAR(64) [not null, default: '-'] // Версия модели, которая создала признаки
+  updated_at TIMESTAMP [not null, default: `CURRENT_TIMESTAMP`]
 
   Indexes {
     status [name: "rustfs_objects_status_idx"]
