@@ -69,8 +69,24 @@ def split_chunks(text: str, size: int, overlap: int) -> list[str]:
             chunks.append(piece)
         if end >= length:
             break
-        start = max(end - overlap, start + 1)
+        start = _next_boundary(text, end - overlap, end, start + 1)
     return chunks
+
+
+def _next_boundary(text: str, desired: int, limit: int, fallback: int) -> int:
+    """Находит ближайший пробел или перевод строки после desired,
+    чтобы следующий кусок начинался с целого слова."""
+    idx = desired
+    while idx < limit:
+        ch = text[idx]
+        if ch in " \n\t":
+            while idx < limit and text[idx] in " \n\t":
+                idx += 1
+            if idx < limit:
+                return idx
+            break
+        idx += 1
+    return max(desired, fallback)
 
 
 def limit_chunks(chunks: list[str], max_chunks: int) -> list[str]:

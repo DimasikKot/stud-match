@@ -92,7 +92,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         return False
 
 
-def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:
+def analyze_text(rustfs_object_id: int, text: str) -> dict:
     """Режет текст на чанки, прогоняет каждый через модель и объединяет навыки.
 
     Возвращает навыки, число обработанных чанков и число чанков с невалидным ответом.
@@ -119,7 +119,7 @@ def analyze_text(rustfs_object_id: int, text: str) -> tuple[dict, int, int]:
             )
     if chunks and failed == len(chunks):
         raise RuntimeError("модель не вернула валидный JSON ни для одного чанка")
-    return merge_skills(per_chunk), num_chunks, failed
+    return merge_skills(per_chunk)
 
 
 def read_content(rustfs_object_id: int) -> bytes:
