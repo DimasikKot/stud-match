@@ -209,11 +209,11 @@ export function Files() {
                 </ButtonUI>
               )}
 
-              {status === RustfsObjectStatus.Extracted && (
+              {status === RustfsObjectStatus.Skipped && (
                 <ButtonUI
                   className="mt-3 w-full"
                   onClick={() =>
-                    handleExtractFeatures(RustfsObjectStatus.Extracted)
+                    handleExtractFeatures(RustfsObjectStatus.Skipped)
                   }
                   disabled={isExtracting}
                 >
@@ -221,7 +221,7 @@ export function Files() {
                 </ButtonUI>
               )}
 
-              {status === RustfsObjectStatus.Skipped && (
+              {status === RustfsObjectStatus.Extracted && (
                 <ButtonUI
                   className="mt-3 w-full"
                   onClick={() =>
