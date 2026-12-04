@@ -106,8 +106,8 @@ def _already_extracted(body: dict) -> bool:
 
     В БД model_version хранится как '<дата время> <MODEL_VERSION>',
     поэтому сравниваем часть после первых двух слов."""
-    # if body.get("status") != "extracted":
-    #     return False
+    if body.get("status") != "extracted":
+        return False
     stored = body.get("model_version") or ""
     parts = stored.split(" ", 2)
     version = parts[2] if len(parts) == 3 else stored
