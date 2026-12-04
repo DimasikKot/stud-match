@@ -46,7 +46,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
     rustfs_object_id = task["rustfs_object_id"]
     extension = task["extension"]
     print(
-        f"[features] Processing object {rustfs_object_id} with extension {extension}, model version: {MODEL_VERSION}",
+        f"[features] Start {rustfs_object_id}{extension}",
         flush=True,
     )
 
@@ -90,7 +90,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
 
     try:
         producer.send(settings.KAFKA_RESULTS_TOPIC, payload).get(timeout=10)
-        print(f" + {rustfs_object_id} {payload['status']}", flush=True)
+        print(f"[features] + {rustfs_object_id} {payload['status']}", flush=True)
         return True
     except Exception as exc:
         print(
@@ -106,8 +106,8 @@ def _already_extracted(body: dict) -> bool:
 
     В БД model_version хранится как '<дата время> <MODEL_VERSION>',
     поэтому сравниваем часть после первых двух слов."""
-    if body.get("status") != "extracted":
-        return False
+    # if body.get("status") != "extracted":
+    #     return False
     stored = body.get("model_version") or ""
     parts = stored.split(" ", 2)
     version = parts[2] if len(parts) == 3 else stored
