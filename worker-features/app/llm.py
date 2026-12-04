@@ -83,7 +83,7 @@ def parse_skills(answer: str) -> dict[str, dict[str, float]]:
         end = answer.rfind("}")
 
     if not isinstance(data, dict):
-        raise ValueError("ответ модели не является объектом")
+        raise TypeError("ответ модели не является объектом")
 
     skills: dict[str, dict[str, float]] = {}
     for raw_name, raw_item in data.items():
@@ -134,15 +134,15 @@ def extract_chunk_skills(
     )
     parsed = parse_skills(answer)
 
-    print("\n\t" + "-" * 80 + "\n", flush=True)
-    print(f"Object ID: {rustfs_object_id}, Chunk {index}/{num_chunks}\n", flush=True)
+    print("\n\t" + "=" * 80 + "\n", flush=True)
+    print(f"Raw chunk: {chunk}\n", flush=True)
     print("\n\t" + "-" * 40 + "\n", flush=True)
     print(f"LLM response: {answer}\n", flush=True)
     print("\n\t" + "-" * 40 + "\n", flush=True)
     print(f"Parsed skills: {json.dumps(parsed, ensure_ascii=False)}\n", flush=True)
     print("\n\t" + "-" * 40 + "\n", flush=True)
-    print(f"Raw chunk: {chunk}\n", flush=True)
-    print("\n\t" + "-" * 80 + "\n", flush=True)
+    print(f"Object ID: {rustfs_object_id}, Chunk {index}/{num_chunks}\n", flush=True)
+    print("\n\t" + "=" * 80 + "\n", flush=True)
 
     return parsed
 
