@@ -10,7 +10,7 @@ class SkippedFile(Exception):
 
 
 def extract_text(extension: str, content: bytes) -> str:
-    """Достаёт текст из pdf или docx, остальные форматы пропускаются."""
+    """Достаёт текст из pdf, docx, txt и md, остальные форматы пропускаются."""
     ext = (extension or "").lower()
     if ext == ".pdf":
         text = _pdf_text(content)
