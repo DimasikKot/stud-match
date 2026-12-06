@@ -4,7 +4,6 @@ from urllib.parse import quote
 
 from app.core.database import SessionLocal
 from app.core.db import FileStatus, RustfsObjectDB, SkillDB
-from app.services import file
 from app.services import kafka as kafka_service
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
@@ -24,7 +23,9 @@ async def stream_rustfs_object(
     media_type: str,
 ) -> StreamingResponse:
     """Отдаёт объект из RustFS/S3 потоком."""
-    s3_response = await run_in_threadpool(file.get_rustfs_object_file, rustfs_object)
+    from app.services.file import get_rustfs_object_file
+
+    s3_response = await run_in_threadpool(get_rustfs_object_file, rustfs_object)
     body = s3_response["Body"]
 
     def iterator():

@@ -1,7 +1,9 @@
 import io
 import re
+from zipfile import BadZipFile
 
 from docx import Document
+from docx.opc.exceptions import PackageNotFoundError
 from pypdf import PdfReader
 
 
@@ -33,7 +35,10 @@ def _pdf_text(content: bytes) -> str:
 
 
 def _docx_text(content: bytes) -> str:
-    document = Document(io.BytesIO(content))
+    try:
+        document = Document(io.BytesIO(content))
+    except (BadZipFile, PackageNotFoundError) as exc:
+        raise SkippedFile("файл docx повреждён") from exc
     parts = [paragraph.text for paragraph in document.paragraphs]
     for table in document.tables:
         for row in table.rows:
