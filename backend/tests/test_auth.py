@@ -1,7 +1,7 @@
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.services import auth
+from app.core.config import settings
 from app.services.auth import (
     create_access_token,
     create_refresh_token,
@@ -85,13 +85,28 @@ def test_decode_refresh_token_rejects_garbage():
     assert decode_refresh_token("") is None
 
 
-def test_expired_access_token_rejected(monkeypatch):
-    monkeypatch.setattr(auth.settings, "USER_JWT_ACCESS_TOKEN_EXPIRATION_HOURS", -1)
-    token = create_access_token(1)
+def test_expired_access_token_rejected():
+    token = jwt.encode(
+        {
+            "sub": "1",
+            "type": "access",
+            "exp": datetime.now(UTC) - timedelta(hours=1),
+        },
+        settings.USER_JWT_ACCESS_TOKEN_SECRET,
+        algorithm="HS256",
+    )
     assert decode_access_token(token) is None
 
 
-def test_expired_refresh_token_rejected(monkeypatch):
-    monkeypatch.setattr(auth.settings, "USER_JWT_REFRESH_TOKEN_EXPIRATION_HOURS", -1)
-    token = create_refresh_token(1, "jti-1")
+def test_expired_refresh_token_rejected():
+    token = jwt.encode(
+        {
+            "sub": "1",
+            "type": "refresh",
+            "jti": "jti-1",
+            "exp": datetime.now(UTC) - timedelta(hours=1),
+        },
+        settings.USER_JWT_REFRESH_TOKEN_SECRET,
+        algorithm="HS256",
+    )
     assert decode_refresh_token(token) is None

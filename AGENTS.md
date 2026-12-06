@@ -4,6 +4,7 @@ All:
 Про тесты:
 Всегда создавай и проверяй тесты ФУНКЦИЙ.
 Никогда не пытайся протестировать API и не используй моки.
+ЗАПРЕЩЕНО: `unittest.mock import MagicMock, patch`
 
 Frontend:
 Используй только компоненты из shared/components: TextUI, ButtonUI, IconUI, CheckboxUI, TextField, StatusIndicator.

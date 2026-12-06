@@ -527,6 +527,18 @@ jobs:
             exit 1
           fi
 
+      - name: Run backend integration tests on server
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.SERVER_HOST }}
+          username: ${{ secrets.SERVER_USER }}
+          password: ${{ secrets.SERVER_PASSWORD }}
+          port: 22
+          script: |
+            set -e
+            docker exec sm-backend sh -c \
+              'pip install -q pytest && cd /app && python -m pytest tests_it -v'
+
       - name: Mark deploy as successful
         if: success() # ← выполнится только если всё выше ОК
         run: |
