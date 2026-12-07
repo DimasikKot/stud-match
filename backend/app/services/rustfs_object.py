@@ -145,6 +145,7 @@ def _register_new_skills(db: Session, feature_set: Any) -> None:
             continue
         db.add(SkillDB(name=name))
         existing.add(name.lower())
+    db.flush()
 
 
 def apply_feature_result(payload: dict) -> bool:
