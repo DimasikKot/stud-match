@@ -1,7 +1,6 @@
 import json
 import ssl
 import urllib.request
-from datetime import datetime, timedelta
 
 from app.config import settings
 from app.extract import SkippedFile, extract_text, limit_chunks, split_chunks
@@ -61,7 +60,7 @@ def _result(rustfs_object_id: int, status: str, feature_set: dict | None) -> dic
         rustfs_object_id=rustfs_object_id,
         status=status,
         feature_set=feature_set,
-        model_version=f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
+        model_version=MODEL_VERSION,
     ).__dict__
 
 
@@ -125,8 +124,8 @@ def task(task: dict) -> bool:
 def _already_extracted(body: dict) -> bool:
     """True, если объект уже извлечён этой же версией модели.
 
-    В БД model_version хранится как '<дата время> <MODEL_VERSION>',
-    поэтому сравниваем часть после первых двух слов."""
+    В БД model_version хранится как '<MODEL_VERSION>' или в старом формате
+    '<дата время> <MODEL_VERSION>', поэтому сравниваем часть после первых двух слов."""
     if body.get("status") != "extracted":
         return False
     stored = body.get("model_version") or ""

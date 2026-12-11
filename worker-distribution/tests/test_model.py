@@ -10,6 +10,7 @@ from app.model import (
     _non_negative_int,
     _project_sizes,
     _skill_value,
+    model_version_for,
     run_distribution,
 )
 
@@ -221,13 +222,13 @@ def test_run_distribution_ignores_teacher_constraints():
     assert result[0]["projects"][0]["variants"]
 
 
-def test_run_distribution_students_do_not_repeat_across_projects():
+def test_run_distribution_students_do_not_repeat_across_projects_v4():
     students = [_student(1, {"python": 1.0}), _student(2, {"sql": 1.0})]
     projects = [
         _project(100, {"python": 1.0}, user_id=1),
         _project(101, {"sql": 1.0}, user_id=2),
     ]
-    result = run_distribution(students, [], projects)
+    result = run_distribution(students, [], projects, {"algorithm": "matching-v4"})
     first_ids = {
         s["student_id"]
         for v in result[0]["projects"][0]["variants"]
@@ -240,6 +241,52 @@ def test_run_distribution_students_do_not_repeat_across_projects():
     }
     assert first_ids and second_ids
     assert first_ids.isdisjoint(second_ids)
+
+
+def test_run_distribution_students_may_repeat_across_projects_v5():
+    students = [_student(1, {"python": 1.0}), _student(2, {"sql": 1.0})]
+    projects = [
+        _project(100, {"python": 1.0}, user_id=1),
+        _project(101, {"python": 1.0, "sql": 1.0}, user_id=2),
+    ]
+    result = run_distribution(students, [], projects)
+    first_ids = {
+        s["student_id"]
+        for v in result[0]["projects"][0]["variants"]
+        for s in v["students"]
+    }
+    second_ids = {
+        s["student_id"]
+        for v in result[1]["projects"][0]["variants"]
+        for s in v["students"]
+    }
+    assert 1 in first_ids
+    assert 1 in second_ids or 2 in second_ids
+
+
+def test_run_distribution_v5_gives_each_project_three_disjoint_variants():
+    students = [_student(i, {"python": round(0.95 - i * 0.01, 2)}) for i in range(1, 7)]
+    projects = [
+        _project(100, {"python": 1.0}, {"min_students": 2}, user_id=1),
+        _project(101, {"python": 1.0}, {"min_students": 2}, user_id=2),
+    ]
+    result = run_distribution(students, [], projects)
+    for group in result:
+        for project in group["projects"]:
+            variants = project["variants"]
+            assert len(variants) == 3
+            seen = set()
+            for variant in variants:
+                ids = set(_variant_student_ids(variant))
+                assert ids.isdisjoint(seen)
+                seen |= ids
+
+
+def test_model_version_for_algorithm():
+    assert model_version_for(None).startswith("matching-v5")
+    assert model_version_for({}).startswith("matching-v5")
+    assert model_version_for({"algorithm": "matching-v4"}).startswith("matching-v4")
+    assert model_version_for({"algorithm": "unknown"}).startswith("matching-v5")
 
 
 def test_run_distribution_variants_within_project_are_disjoint():

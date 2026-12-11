@@ -1,10 +1,9 @@
 import json
 import ssl
 import urllib.request
-from datetime import datetime, timedelta
 
 from app.config import settings
-from app.model import MODEL_VERSION, run_distribution
+from app.model import model_version_for, run_distribution
 
 
 def _ssl_context(url: str) -> ssl.SSLContext | None:
@@ -85,8 +84,10 @@ def task(task: dict) -> bool:
     if not _send_status(distribution_id, "distributing"):
         return False
 
+    algorithm_settings = None
     try:
         entities = _backend_get(f"/internal/distributions/{distribution_id}/entities")
+        algorithm_settings = entities.get("settings")
         result_set = run_distribution(
             entities.get("students") or [],
             entities.get("teachers") or [],
@@ -97,14 +98,14 @@ def task(task: dict) -> bool:
             "distribution_id": distribution_id,
             "result_set": result_set,
             "status": "distributed",
-            "model_version": f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
+            "model_version": model_version_for(algorithm_settings),
         }
     except Exception as exc:
         print(f"[distribution] {distribution_id} failed: {exc}", flush=True)
         payload = {
             "distribution_id": distribution_id,
             "status": "failed",
-            "model_version": f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
+            "model_version": model_version_for(algorithm_settings),
         }
 
     if _send_result(payload):

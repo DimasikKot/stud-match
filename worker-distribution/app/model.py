@@ -1,10 +1,17 @@
 """Модель распределения студентов по проектам.
 
 Для каждого проекта подбираются до трёх вариантов состава студентов.
-Варианты полностью непересекающиеся: студент, попавший в любой вариант
-любого проекта, не может быть выбран ни в одном другом варианте.
-Раздача идёт раундами: сначала каждому проекту подбирается лучший
-вариант, затем второй вариант без уже занятых студентов, затем третий.
+Алгоритм выбирается настройкой settings["algorithm"]:
+
+matching-v5 (по умолчанию): для каждого проекта независимо подбираются
+до трёх непересекающихся вариантов. Студент не может попасть в два
+варианта одного проекта, но может использоваться в разных проектах.
+
+matching-v4: дополнительно студент, попавший в любой вариант любого
+проекта, не может быть выбран ни в одном другом проекте. Раздача идёт
+раундами: сначала каждому проекту подбирается лучший вариант, затем
+второй без уже занятых студентов, затем третий.
+
 Преподаватель определяется владельцем проекта и может вести несколько
 проектов.
 
@@ -17,7 +24,13 @@ import bisect
 import math
 from itertools import combinations
 
-MODEL_VERSION = "matching-v4 уникальные варианты студентов"
+MODEL_VERSIONS = {
+    "matching-v4": "matching-v4 уникальные варианты студентов",
+    "matching-v5": "matching-v5 независимые варианты проектов",
+}
+_DEFAULT_ALGORITHM = "matching-v5"
+_ALGORITHMS = frozenset(MODEL_VERSIONS)
+MODEL_VERSION = MODEL_VERSIONS[_DEFAULT_ALGORITHM]
 
 _EPS = 1e-12
 _MAX_PASSES = 200
@@ -296,6 +309,47 @@ def _render_variant(
     }
 
 
+def _algorithm(settings: dict | None) -> str:
+    raw = (settings or {}).get("algorithm")
+    return raw if raw in _ALGORITHMS else _DEFAULT_ALGORITHM
+
+
+def model_version_for(settings: dict | None) -> str:
+    return MODEL_VERSIONS[_algorithm(settings)]
+
+
+def _assign_variant(
+    entry: dict, available: list[int], used: set[int], total: int
+) -> bool:
+    best = _best_variant(entry["space"], available, entry["has_empty"], total)
+    if best is None:
+        return False
+    combo, error = best
+    used.update(combo)
+    if not combo:
+        entry["has_empty"] = True
+    entry["project"]["variants"].append(
+        _render_variant(combo, error, entry["records"], entry["space"]["attr_set"])
+    )
+    return True
+
+
+def _distribute_global(entries: list[dict], total: int) -> None:
+    used: set[int] = set()
+    for _ in range(_MAX_VARIANTS):
+        for entry in entries:
+            available = [i for i in range(total) if i not in used]
+            _assign_variant(entry, available, used, total)
+
+
+def _distribute_per_project(entries: list[dict], total: int) -> None:
+    for entry in entries:
+        used: set[int] = set()
+        for _ in range(_MAX_VARIANTS):
+            available = [i for i in range(total) if i not in used]
+            _assign_variant(entry, available, used, total)
+
+
 def run_distribution(
     students: list[dict],
     teachers: list[dict],
@@ -354,23 +408,11 @@ def run_distribution(
             }
         )
 
-    used: set[int] = set()
     total = len(student_records)
-    for _ in range(_MAX_VARIANTS):
-        for entry in entries:
-            available = [i for i in range(total) if i not in used]
-            best = _best_variant(entry["space"], available, entry["has_empty"], total)
-            if best is None:
-                continue
-            combo, error = best
-            used.update(combo)
-            if not combo:
-                entry["has_empty"] = True
-            entry["project"]["variants"].append(
-                _render_variant(
-                    combo, error, entry["records"], entry["space"]["attr_set"]
-                )
-            )
+    if _algorithm(settings) == "matching-v4":
+        _distribute_global(entries, total)
+    else:
+        _distribute_per_project(entries, total)
 
     result = [groups[key] for key in group_order]
     result.sort(

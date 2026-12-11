@@ -3,12 +3,15 @@ import api, { errorValidate } from "@/shared/api/axios";
 export type DistributionStatusValue =
   "not_started" | "queued" | "distributing" | "distributed" | "failed";
 
+export type DistributionAlgorithm = "matching-v4" | "matching-v5";
+
 export interface DistributionSettings {
   cover_all_students?: boolean;
   cover_all_teachers?: boolean;
   noise_scale?: number;
   seed?: number | null;
   max_projects_per_teacher?: number;
+  algorithm?: DistributionAlgorithm;
 }
 
 export interface DistributionResponse {

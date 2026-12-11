@@ -8,6 +8,7 @@ import {
   fetchDistributions,
   runDistribution,
   updateDistribution,
+  type DistributionAlgorithm,
   type DistributionResponse,
 } from "@/shared/api/distributions";
 import { fetchProjects, type ProjectResponse } from "@/shared/api/projects";
@@ -41,6 +42,7 @@ type DistributionForm = {
   projectIds: number[];
   studentIds: number[];
   teacherIds: number[];
+  algorithm: DistributionAlgorithm;
 };
 
 const emptyForm: DistributionForm = {
@@ -48,6 +50,7 @@ const emptyForm: DistributionForm = {
   projectIds: [],
   studentIds: [],
   teacherIds: [],
+  algorithm: "matching-v5",
 };
 
 function SelectionList({
@@ -249,6 +252,7 @@ export default function Distributions() {
       projectIds: [...distribution.selected_project_ids],
       studentIds: [...distribution.selected_student_ids],
       teacherIds: [...distribution.selected_teacher_ids],
+      algorithm: distribution.settings_set?.algorithm ?? "matching-v5",
     });
     setShowForm(true);
   };
@@ -314,6 +318,7 @@ export default function Distributions() {
           : currentUser
             ? [currentUser.id]
             : [],
+      settings_set: { algorithm: form.algorithm },
     };
 
     setIsSaving(true);
@@ -451,6 +456,32 @@ export default function Distributions() {
                 selectAllLabel="Выбрать всех"
                 emptyText="Преподаватель не загружен"
               />
+            </div>
+
+            <div>
+              <TextUI variant="label">Алгоритм распределения</TextUI>
+              <div className="grid grid-cols-2 gap-2">
+                <ButtonUI
+                  variant={
+                    form.algorithm === "matching-v5" ? "primary" : "secondary"
+                  }
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, algorithm: "matching-v5" }))
+                  }
+                >
+                  v5: уникальность внутри проекта
+                </ButtonUI>
+                <ButtonUI
+                  variant={
+                    form.algorithm === "matching-v4" ? "primary" : "secondary"
+                  }
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, algorithm: "matching-v4" }))
+                  }
+                >
+                  v4: глобально уникальные
+                </ButtonUI>
+              </div>
             </div>
 
             <div className="flex gap-2">

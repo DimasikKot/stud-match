@@ -16,6 +16,7 @@ def test_normalize_distribution_settings_defaults():
         "noise_scale": 0.1,
         "seed": None,
         "max_projects_per_teacher": 1,
+        "algorithm": "matching-v5",
     }
     assert normalize_distribution_settings("bad") == normalize_distribution_settings(
         None
@@ -30,6 +31,7 @@ def test_normalize_distribution_settings_values():
             "noise_scale": 0.25,
             "seed": "12",
             "max_projects_per_teacher": 3,
+            "algorithm": "matching-v4",
         }
     )
     assert settings["cover_all_students"] is True
@@ -37,6 +39,7 @@ def test_normalize_distribution_settings_values():
     assert settings["noise_scale"] == 0.25
     assert settings["seed"] == 12
     assert settings["max_projects_per_teacher"] == 3
+    assert settings["algorithm"] == "matching-v4"
 
 
 def test_normalize_distribution_settings_invalid():
@@ -50,6 +53,10 @@ def test_normalize_distribution_settings_invalid():
     assert settings["noise_scale"] == 0.1
     assert settings["seed"] is None
     assert settings["max_projects_per_teacher"] == 1
+    assert (
+        normalize_distribution_settings({"algorithm": "unknown"})["algorithm"]
+        == "matching-v5"
+    )
     assert (
         normalize_distribution_settings(
             {"noise_scale": "nan", "max_projects_per_teacher": 0}
