@@ -44,7 +44,8 @@ class GetEchoResponse(BaseModel):
 class SyncSkillsResponse(BaseModel):
     success: bool
     detail: str
-    objects_count: int
+    students_count: int
+    students_normalized: int
     skills_count: int
     deleted_count: int
     deleted_skills: list[str]
@@ -68,11 +69,12 @@ def sync_skills(
     db: Session = Depends(get_db),
     _: UserDB = Depends(require_admin),
 ):
-    result = skill_service.sync_skills_with_extracted_objects(db)
+    result = skill_service.sync_skills_with_students(db)
     return SyncSkillsResponse(
         success=True,
-        detail="Навыки синхронизированы с EXTRACTED объектами",
-        objects_count=result["objects_count"],
+        detail="Навыки синхронизированы с профилями студентов",
+        students_count=result["students_count"],
+        students_normalized=result["students_normalized"],
         skills_count=result["skills_count"],
         deleted_count=result["deleted_count"],
         deleted_skills=result["deleted_skills"],

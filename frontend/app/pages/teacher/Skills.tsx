@@ -50,7 +50,7 @@ export default function Skills() {
   };
 
   const handleSyncSkills = async () => {
-    if (!window.confirm("Удалить навыки, которых нет в извлечённых файлах?")) {
+    if (!window.confirm("Удалить навыки, которых нет в профилях студентов?")) {
       return;
     }
 
@@ -60,7 +60,9 @@ export default function Skills() {
       const response = await fetchSkills();
       setSkills(response.data);
       const normalized =
-        result.teachers_normalized + result.projects_normalized;
+        result.students_normalized +
+        result.teachers_normalized +
+        result.projects_normalized;
       toast.success(
         [
           result.deleted_count > 0

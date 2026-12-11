@@ -1,7 +1,7 @@
 import math
 from typing import Any
 
-from app.core.db import FileStatus, ProjectDB, RustfsObjectDB, SkillDB, UserDB
+from app.core.db import ProjectDB, SkillDB, StudentDB, UserDB
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -140,6 +140,24 @@ _SKILL_REJECT_WORDS = frozenset(
         "админ",
         "admin",
         "алгоритмы",
+        "выполнение",
+        "выделение",
+        "metadata",
+        "метаданные",
+        "software",
+        "софт",
+        "topic",
+        "тема",
+        "user",
+        "пользователь",
+        "attention",
+        "внимание",
+        "reshenie",
+        "аrxiv",
+        "алгоритм",
+        "algorithm",
+        "алгоритмов",
+        "algorithmus",
     }
 )
 
@@ -242,29 +260,58 @@ def _normalized_skills_set(skills_set: Any) -> dict[str, Any]:
     return result
 
 
-def _extracted_skill_names(db: Session) -> tuple[int, set[str]]:
-    objects = (
-        db.query(RustfsObjectDB)
-        .filter(RustfsObjectDB.status == FileStatus.EXTRACTED)
-        .all()
-    )
+def _student_skill_names(db: Session) -> tuple[int, set[str]]:
+    students = db.query(StudentDB).all()
     names: set[str] = set()
 
-    for rustfs_object in objects:
-        feature_set = rustfs_object.feature_set
-        skills = feature_set.get("skills") if isinstance(feature_set, dict) else None
-        if not isinstance(skills, dict):
+    for student in students:
+        skills_set = student.skills_set
+        if not isinstance(skills_set, dict):
             continue
-        for raw_name in skills:
+        for raw_name in skills_set:
             name = _normalized_skill_name(raw_name)
             if name is not None:
                 names.add(name.lower())
 
-    return len(objects), names
+    return len(students), names
 
 
-def sync_skills_with_extracted_objects(db: Session) -> dict[str, Any]:
-    objects_count, actual_names = _extracted_skill_names(db)
+def register_skills(db: Session, skills_set: Any) -> int:
+    """Добавляет в таблицу skills навыки из skills_set, которых там ещё нет.
+    Сравнение имён без учёта регистра."""
+    if not isinstance(skills_set, dict):
+        return 0
+
+    existing: set[str] = set()
+    for (raw_name,) in db.query(SkillDB.name).all():
+        normalized = _normalized_skill_name(raw_name)
+        if normalized is not None:
+            existing.add(normalized.lower())
+
+    added = 0
+    for raw_name in skills_set:
+        name = _normalized_skill_name(raw_name)
+        if name is None or name.lower() in existing:
+            continue
+        db.add(SkillDB(name=name))
+        existing.add(name.lower())
+        added += 1
+
+    if added:
+        db.flush()
+
+    return added
+
+
+def sync_skills_with_students(db: Session) -> dict[str, Any]:
+    students_normalized = 0
+    for student in db.query(StudentDB).all():
+        normalized = _normalized_skills_set(student.skills_set)
+        if normalized != student.skills_set:
+            student.skills_set = normalized
+            students_normalized += 1
+
+    students_count, actual_names = _student_skill_names(db)
     deleted_names: list[str] = []
     seen_names: set[str] = set()
 
@@ -295,7 +342,8 @@ def sync_skills_with_extracted_objects(db: Session) -> dict[str, Any]:
 
     db.commit()
     return {
-        "objects_count": objects_count,
+        "students_count": students_count,
+        "students_normalized": students_normalized,
         "skills_count": len(actual_names),
         "deleted_count": len(deleted_names),
         "deleted_skills": sorted(deleted_names),

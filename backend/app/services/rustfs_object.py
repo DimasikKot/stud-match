@@ -2,9 +2,8 @@ from typing import Any
 from urllib.parse import quote
 
 from app.core.database import SessionLocal
-from app.core.db import FileStatus, RustfsObjectDB, SkillDB
+from app.core.db import FileStatus, RustfsObjectDB
 from app.services import kafka as kafka_service
-from app.services.skill import _normalized_skill_name
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
@@ -130,26 +129,6 @@ def _sanitize_json_value(value: Any) -> Any:
     return value
 
 
-def _register_new_skills(db: Session, feature_set: Any) -> None:
-    """Добавляет в таблицу skills навыки из feature_set["skills"], которых там ещё нет.
-    Сравнение имён без учёта регистра, длина имени ограничена 64 символами."""
-    skills = feature_set.get("skills") if isinstance(feature_set, dict) else None
-    if not isinstance(skills, dict):
-        return
-    existing = set()
-    for (raw_name,) in db.query(SkillDB.name).all():
-        normalized = _normalized_skill_name(raw_name)
-        if normalized is not None:
-            existing.add(normalized.lower())
-    for raw_name in skills:
-        name = _normalized_skill_name(raw_name)
-        if name is None or name.lower() in existing:
-            continue
-        db.add(SkillDB(name=name))
-        existing.add(name.lower())
-    db.flush()
-
-
 def apply_feature_result(payload: dict) -> bool:
     """Применяет результат от воркера features к rustfs_objects."""
     db = SessionLocal()
@@ -163,8 +142,6 @@ def apply_feature_result(payload: dict) -> bool:
             return True
         if payload.get("feature_set") is not None:
             rustfs_object.feature_set = _sanitize_json_value(payload["feature_set"])
-            if payload.get("status") == FileStatus.EXTRACTED.value:
-                _register_new_skills(db, rustfs_object.feature_set)
         if payload.get("status"):
             rustfs_object.status = FileStatus(payload["status"])
         if payload.get("model_version"):

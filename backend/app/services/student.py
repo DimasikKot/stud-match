@@ -1,7 +1,11 @@
 from typing import Any, Literal
 
 from app.core.db import FileDB, FileStatus, StudentDB
-from app.services.skill import _normalized_skill_name, _skill_value
+from app.services.skill import (
+    _normalized_skill_name,
+    _skill_value,
+    register_skills,
+)
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
@@ -112,6 +116,7 @@ def create_student_profiles_in_db(db: Session) -> None:
 
     for student_db in students:
         student_db.skills_set = _student_skills(student_db)
+        register_skills(db, student_db.skills_set)
 
     db.commit()
 

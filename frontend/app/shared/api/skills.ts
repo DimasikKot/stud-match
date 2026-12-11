@@ -32,7 +32,8 @@ export const createSkill = async (name: string): Promise<SkillResponse> => {
 export interface SyncSkillsResponse {
   success: boolean;
   detail: string;
-  objects_count: number;
+  students_count: number;
+  students_normalized: number;
   skills_count: number;
   deleted_count: number;
   deleted_skills: string[];
