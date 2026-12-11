@@ -3,10 +3,10 @@ import ssl
 import urllib.request
 from datetime import datetime, timedelta
 
+from kafka import KafkaProducer
+
 from app.config import settings
 from app.model import MODEL_VERSION, run_distribution
-
-from kafka import KafkaProducer
 
 
 def _ssl_context(url: str) -> ssl.SSLContext | None:
@@ -80,6 +80,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
             entities.get("students") or [],
             entities.get("teachers") or [],
             entities.get("projects") or [],
+            entities.get("settings"),
         )
         payload = {
             "distribution_id": distribution_id,
