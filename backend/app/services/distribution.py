@@ -377,7 +377,7 @@ def fetch_distribution_entities(
             for row in rows
         ]
 
-    return {
+    entities = {
         "students": by_selected_ids(
             StudentDB, distribution.selected_student_ids, "fullname"
         ),
@@ -388,10 +388,27 @@ def fetch_distribution_entities(
             ProjectDB,
             distribution.selected_project_ids,
             "name",
-            ("constraints_set",),
+            ("constraints_set", "user_id"),
         ),
         "settings": distribution.settings_set or {},
     }
+
+    projects = entities["projects"]
+    owner_ids = {
+        project["user_id"] for project in projects if project.get("user_id") is not None
+    }
+    owner_names = (
+        {
+            row.id: row.fullname
+            for row in db.query(UserDB).filter(UserDB.id.in_(owner_ids)).all()
+        }
+        if owner_ids
+        else {}
+    )
+    for project in projects:
+        project["owner_name"] = owner_names.get(project.get("user_id"))
+
+    return entities
 
 
 def apply_distribution_result(payload: dict) -> bool:

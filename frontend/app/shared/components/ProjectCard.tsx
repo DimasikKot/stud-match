@@ -1,4 +1,5 @@
 import type { ProjectResponse } from "@/shared/api/projects";
+import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 import { ButtonUI } from "./UI/ButtonUI";
 import { TextUI } from "./UI/TextUI";
 
@@ -11,6 +12,8 @@ export const ProjectCard = ({
   onEdit: (project: ProjectResponse) => void;
   onDelete: (projectId: number) => void;
 }) => {
+  const skills = Object.entries(skillsSetToLevels(project.skills_set));
+
   return (
     <div className="bg-white border border-gray-300 p-4">
       <TextUI variant="normal" title={project.name}>
@@ -19,6 +22,12 @@ export const ProjectCard = ({
 
       <TextUI variant="desc" className="mt-1 line-clamp-3">
         {project.description}
+      </TextUI>
+
+      <TextUI variant="desc" className="mt-1 line-clamp-2">
+        Навыки:{" "}
+        {skills.map(([name, level]) => `${name} (${level})`).join(", ") ||
+          "не указаны"}
       </TextUI>
 
       <TextUI variant="desc" className="mt-1">

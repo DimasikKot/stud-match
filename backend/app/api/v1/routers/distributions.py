@@ -179,6 +179,9 @@ class DistributionEntityResponse(BaseModel):
     id: int
     name: str
     skills_set: dict[str, Any]
+    constraints_set: dict[str, Any] | None = None
+    user_id: int | None = None
+    owner_name: str | None = None
 
 
 class DistributionEntitiesResponse(BaseModel):

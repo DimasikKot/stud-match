@@ -30,7 +30,11 @@ function hasResult(result: DistributionResponse["result_set"]): boolean {
 
 function formatResult(result: DistributionResponse["result_set"]): string {
   if (Array.isArray(result)) {
-    return `Записей: ${result.length}`;
+    const projects = result.reduce<number>((sum, item) => {
+      const nested = (item as { projects?: unknown[] }).projects;
+      return sum + (Array.isArray(nested) ? nested.length : 0);
+    }, 0);
+    return `Проектов в результате: ${projects}`;
   }
   return `Записей: ${Object.keys(result).length}`;
 }

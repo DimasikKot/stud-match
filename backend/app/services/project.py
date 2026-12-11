@@ -26,6 +26,24 @@ SortType = Literal[
     "updated_at_desc",
 ]
 
+_CONSTRAINTS_FORBIDDEN_KEYS = {"min_teachers", "max_teachers"}
+
+
+def normalize_constraints_set(
+    constraints_set: dict[str, Any] | None,
+) -> dict[str, Any]:
+    """Оставляет в ограничениях только валидные значения.
+
+    Преподаватели не ограничиваются, поэтому ключи min_teachers и
+    max_teachers удаляются. Пустые значения не сохраняются."""
+    if not isinstance(constraints_set, dict):
+        return {}
+    return {
+        key: value
+        for key, value in constraints_set.items()
+        if key not in _CONSTRAINTS_FORBIDDEN_KEYS and value is not None
+    }
+
 
 def create_project(
     user_id: int,
@@ -39,7 +57,7 @@ def create_project(
         name=name,
         user_id=user_id,
         description=description,
-        constraints_set=constraints_set if constraints_set is not None else {},
+        constraints_set=normalize_constraints_set(constraints_set),
         skills_set=skills_set if skills_set is not None else {},
     )
 
@@ -114,7 +132,7 @@ def update_project_by_id(
         project_db.description = new_description
 
     if new_constraints_set is not None:
-        project_db.constraints_set = new_constraints_set
+        project_db.constraints_set = normalize_constraints_set(new_constraints_set)
 
     if new_skills_set is not None:
         project_db.skills_set = new_skills_set
