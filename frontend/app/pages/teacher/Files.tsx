@@ -26,9 +26,7 @@ import { deleteZip, fetchZips, type ZipResponse } from "@/shared/api/zips";
 
 const KAFKA_TOPICS = [
   { name: "features.tasks", label: "Задачи извлечения признаков" },
-  { name: "features.results", label: "Результаты извлечения признаков" },
   { name: "distribution.tasks", label: "Задачи распределения" },
-  { name: "distribution.results", label: "Результаты распределения" },
 ] as const;
 
 const formatSize = (bytes: number): string => {

@@ -1,3 +1,70 @@
+# ============================================================================
+#  Kafka auth.conf - пользователи, топики и права доступа (ACL)
+# ============================================================================
+#
+# Этот файл читается kafka/entrypoint.sh при КАЖДОМ старте контейнера sm-kafka:
+#   - user   → генерирует JAAS-конфиг с SASL/PLAIN пользователями;
+#   - topic  → создаёт топики и доводит partitions до значения из конфига;
+#   - acl    → выдаёт права на топики, consumer groups и cluster.
+#
+# После изменений применить:
+#   docker compose restart sm-kafka
+# (или docker compose up -d --force-recreate sm-kafka)
+#
+# Restart только добавляет: убранные из конфига user/topic/acl останутся
+# в кластере. Для полного пересоздания (удаление убранных сущностей
+# и сброс данных топиков):
+#   bash kafka/recreate.sh
+#
+# Механизм аутентификации - SASL/PLAIN поверх SASL_SSL (трафик шифруется TLS,
+# пароль внутри TLS не виден).
+#
+# Имена переменных в .env клиентов:
+#   backend     → KF_USERNAME / KF_PASSWORD
+#   llm-worker  → LLM_KF_USERNAME / LLM_KF_PASSWORD
+# Пароль каждого user ниже должен совпадать с паролем в .env клиента.
+#
+# ----------------------------------------------------------------------------
+# ФОРМАТ
+# ----------------------------------------------------------------------------
+# Одна директива на строку. Строки, начинающиеся с #, и пустые строки
+# игнорируются. Имена и пароли НЕ должны содержать пробелов.
+#
+#   user <name> <password>
+#       SASL/PLAIN пользователь. <name> - латиница, цифры, подчёркивание
+#       (дефисы допустимы, но подчёркивание надёжнее).
+#
+#   topic <name> <partitions>
+#       Топик с заданным числом partitions (replication-factor всегда 1).
+#       partitions в llm.tasks = сколько воркеров может брать задачи
+#       параллельно (поэтому 3 - под 3 воркера).
+#       partitions можно только увеличивать: при старте entrypoint
+#       сравнивает с текущим значением топика и при необходимости
+#       делает alter. Уменьшить partitions нельзя.
+#
+#   acl <principal> <тип> <имя|-> <операции>
+#       Права доступа.
+#         principal   - User:<name>, имя должно совпадать с user выше
+#         тип         - topic | group | cluster
+#         имя         - имя топика / consumer group; для cluster ставь '-'
+#         операции    - через запятую БЕЗ пробелов:
+#
+#           Read              читать топик / входить в consumer group
+#           Write             писать в топик
+#           Describe          метаданные топика / группы (нужна почти всем
+#                            клиентам - без неё клиент не видит топик)
+#           Create            создавать топики
+#           Delete            удалять топики
+#           Alter             изменять конфигурацию топика
+#           DescribeConfigs   читать конфигурацию
+#           AlterConfigs      менять конфигурацию
+#           IdempotentWrite   идемпотентный продьюсер
+#           ClusterAction     действия уровня кластера
+#
+# ----------------------------------------------------------------------------
+
+
+
 #!/usr/bin/env bash
 # Точка входа sm-kafka:
 #  1. Генерирует PKCS12 keystore и файлы с паролями в /etc/kafka/secrets
@@ -7,6 +74,9 @@
 #  3. Запускает Apache Kafka (KRaft) в фоне.
 #  4. Когда брокер поднялся, применяет topic/acl-директивы auth.conf.
 #     Все операции идемпотентны - конфиг применяется при каждом старте.
+
+
+
 set -uo pipefail
 
 SSL_DIR=/etc/kafka/ssl
@@ -79,6 +149,21 @@ else
           --create --if-not-exists --topic "$f1" --partitions "$f2" --replication-factor 1 \
           && echo "  topic $f1" \
           || echo "  ! ошибка topic $f1" >&2
+
+        # partitions можно только увеличивать: если в конфиге больше текущего, делаем alter
+        current=$(/opt/kafka/bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP" \
+          --describe --topic "$f1" 2>/dev/null \
+          | sed -n 's/.*PartitionCount:[[:space:]]*\([0-9][0-9]*\).*/\1/p' | head -1)
+        if [ -n "$current" ]; then
+          if [ "$current" -lt "$f2" ]; then
+            /opt/kafka/bin/kafka-topics.sh --bootstrap-server "$BOOTSTRAP" \
+              --alter --topic "$f1" --partitions "$f2" \
+              && echo "  topic $f1 partitions $current -> $f2" \
+              || echo "  ! ошибка alter $f1" >&2
+          elif [ "$current" -gt "$f2" ]; then
+            echo "  ! topic $f1: partitions $current > $f2, уменьшить нельзя" >&2
+          fi
+        fi
         ;;
       acl)
         # acl <principal> <topic|group|cluster> <name|-> <ops через запятую>
