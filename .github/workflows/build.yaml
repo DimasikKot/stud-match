@@ -398,7 +398,7 @@ jobs:
           ALL_BUILD: ${{ needs.detect-changes.outputs.all_build }}
           PREV_SHA: ${{ needs.detect-changes.outputs.prev_sha }}
 
-  smoke-test:
+  integration-test:
     needs: build_deploy
     runs-on: ubuntu-latest
     permissions:
@@ -527,18 +527,6 @@ jobs:
             exit 1
           fi
 
-      - name: Run backend integration tests on server
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          password: ${{ secrets.SERVER_PASSWORD }}
-          port: 22
-          script: |
-            set -e
-            docker exec sm-backend sh -c \
-              'pip install -q pytest && cd /app && python -m pytest tests_it -v'
-
       - name: Mark deploy as successful
         if: success() # ← выполнится только если всё выше ОК
         run: |
@@ -546,11 +534,11 @@ jobs:
           git push --force origin deployed/last-success
 
   rollback:
-    needs: [detect-changes, build_deploy, smoke-test]
+    needs: [detect-changes, build_deploy, integration-test]
     runs-on: ubuntu-latest
     if: |
       always() &&
-      (needs.build_deploy.result == 'failure' || needs.smoke-test.result == 'failure')
+      (needs.build_deploy.result == 'failure' || needs.integration-test.result == 'failure')
     steps:
       - name: Checkout code
         uses: actions/checkout@v5

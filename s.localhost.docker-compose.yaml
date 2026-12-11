@@ -348,5 +348,5 @@ networks:
 
 volumes:
   sm_node_modules:
-  sm_rustfs_data:
-  sm_rustfs_logs:
+  # sm_rustfs_data:
+  # sm_rustfs_logs:
