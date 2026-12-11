@@ -56,7 +56,6 @@ _SKILL_STOP_WORDS = frozenset(
         "framework",
         "library",
         "язык",
-        "программирование",
         "система",
         "api",
         "code",
@@ -65,6 +64,7 @@ _SKILL_STOP_WORDS = frozenset(
 
 _SKILL_REJECT_WORDS = frozenset(
     {
+        "score",
         "оптимизатор",
         "project",
         "selection",
@@ -158,6 +158,9 @@ _SKILL_REJECT_WORDS = frozenset(
         "algorithm",
         "алгоритмов",
         "algorithmus",
+        "основныезадачи",
+        "программирование",
+        "постановка",
     }
 )
 
