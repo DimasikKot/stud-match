@@ -1,13 +1,14 @@
 from datetime import datetime
 from typing import Any
 
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
+
 from app.core.database import get_db
 from app.core.db import DistributionStatus, UserDB
 from app.services import distribution as distribution_service
 from app.services.get_user import get_current_user
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy.orm import Session
 
 router = APIRouter(
     prefix="/distributions",
@@ -21,6 +22,7 @@ class DistributionRequest(BaseModel):
     selected_project_ids: list[int] = Field(default_factory=list)
     selected_student_ids: list[int] = Field(default_factory=list)
     selected_teacher_ids: list[int] = Field(default_factory=list)
+    settings_set: dict[str, Any] | None = None
 
     @field_validator("name")
     def validate_name(cls, value: str) -> str:
@@ -42,6 +44,7 @@ class UpdateDistributionRequest(BaseModel):
     selected_project_ids: list[int] | None = None
     selected_student_ids: list[int] | None = None
     selected_teacher_ids: list[int] | None = None
+    settings_set: dict[str, Any] | None = None
 
     @field_validator("name")
     def validate_name(cls, value: str | None) -> str | None:
@@ -69,6 +72,7 @@ class DistributionResponse(BaseModel):
     selected_project_ids: list[int]
     selected_student_ids: list[int]
     selected_teacher_ids: list[int]
+    settings_set: dict[str, Any]
     result_set: dict[str, Any] | list[Any]
     model_version: str
     updated_at: datetime
@@ -96,6 +100,7 @@ async def create_distribution(
         project_ids=request.selected_project_ids,
         student_ids=request.selected_student_ids,
         teacher_ids=request.selected_teacher_ids,
+        settings=request.settings_set,
     )
     return DistributionResponse.model_validate(distribution_db)
 
@@ -146,6 +151,7 @@ async def update_distribution(
         project_ids=request.selected_project_ids,
         student_ids=request.selected_student_ids,
         teacher_ids=request.selected_teacher_ids,
+        settings=request.settings_set,
     )
     return DistributionResponse.model_validate(distribution_db)
 
@@ -179,6 +185,7 @@ class DistributionEntitiesResponse(BaseModel):
     students: list[DistributionEntityResponse]
     teachers: list[DistributionEntityResponse]
     projects: list[DistributionEntityResponse]
+    settings: dict[str, Any] = Field(default_factory=dict)
 
 
 @internal_router.get(

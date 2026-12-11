@@ -2,7 +2,6 @@ import enum
 from datetime import datetime
 from typing import Any
 
-from app.core.database import Base
 from sqlalchemy import (
     TIMESTAMP,
     Enum,
@@ -14,6 +13,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
+
+from app.core.database import Base
 
 
 class UserRole(str, enum.Enum):
@@ -365,6 +366,11 @@ class DistributionDB(Base):
         JSONB,
         nullable=False,
         server_default="[]",
+    )
+    settings_set: Mapped[dict[str, Any]] = mapped_column(
+        JSONB,
+        nullable=False,
+        server_default="{}",
     )
     result_set: Mapped[dict[str, Any]] = mapped_column(
         JSONB,

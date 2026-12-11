@@ -1,5 +1,10 @@
+import math
 import time
 from typing import Any
+
+from fastapi import HTTPException
+from fastapi import status as http_status
+from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.db import (
@@ -10,13 +15,53 @@ from app.core.db import (
     UserDB,
 )
 from app.services import kafka
-from fastapi import HTTPException
-from fastapi import status as http_status
-from sqlalchemy.orm import Session
 
 
 def _unique_ids(ids: list[int]) -> list[int]:
     return list(dict.fromkeys(ids))
+
+
+def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
+    """Приводит настройки распределения к валидному виду.
+
+    Невалидные значения заменяются значениями по умолчанию, совпадающими
+    с поведением модели в воркере."""
+    raw = raw if isinstance(raw, dict) else {}
+
+    noise_scale = raw.get("noise_scale", 0.1)
+    try:
+        noise_scale = float(noise_scale)
+    except (TypeError, ValueError):
+        noise_scale = 0.1
+    if not math.isfinite(noise_scale) or not 0.0 <= noise_scale <= 1.0:
+        noise_scale = 0.1
+
+    seed = raw.get("seed")
+    if isinstance(seed, bool):
+        seed = None
+    else:
+        try:
+            seed = int(seed)
+        except (TypeError, ValueError):
+            seed = None
+
+    max_projects = raw.get("max_projects_per_teacher", 1)
+    if isinstance(max_projects, bool):
+        max_projects = 1
+    else:
+        try:
+            max_projects = int(max_projects)
+        except (TypeError, ValueError):
+            max_projects = 1
+    max_projects = max(max_projects, 1)
+
+    return {
+        "cover_all_students": raw.get("cover_all_students") is True,
+        "cover_all_teachers": raw.get("cover_all_teachers") is True,
+        "noise_scale": noise_scale,
+        "seed": seed,
+        "max_projects_per_teacher": max_projects,
+    }
 
 
 def _validate_student_ids(db: Session, student_ids: list[int]) -> None:
@@ -145,6 +190,7 @@ def create_distribution(
     project_ids: list[int],
     student_ids: list[int],
     teacher_ids: list[int],
+    settings: dict[str, Any] | None = None,
 ) -> DistributionDB:
     project_ids, student_ids, teacher_ids = _validate_distribution_selection(
         db=db,
@@ -160,6 +206,7 @@ def create_distribution(
         selected_project_ids=project_ids,
         selected_student_ids=student_ids,
         selected_teacher_ids=teacher_ids,
+        settings_set=normalize_distribution_settings(settings),
     )
     db.add(distribution)
     db.commit()
@@ -175,6 +222,7 @@ def update_distribution_by_id(
     project_ids: list[int] | None = None,
     student_ids: list[int] | None = None,
     teacher_ids: list[int] | None = None,
+    settings: dict[str, Any] | None = None,
 ) -> DistributionDB:
     distribution = fetch_distribution_by_id(db, distribution_id, user_id)
 
@@ -209,6 +257,8 @@ def update_distribution_by_id(
     distribution.selected_project_ids = new_project_ids
     distribution.selected_student_ids = new_student_ids
     distribution.selected_teacher_ids = new_teacher_ids
+    if settings is not None:
+        distribution.settings_set = normalize_distribution_settings(settings)
 
     db.commit()
     db.refresh(distribution)
@@ -340,6 +390,7 @@ def fetch_distribution_entities(
             "name",
             ("constraints_set",),
         ),
+        "settings": distribution.settings_set or {},
     }
 
 

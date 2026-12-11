@@ -132,6 +132,7 @@ Table distributions {
   selected_project_ids JSONB [not null, default: '[]']
   selected_student_ids JSONB [not null, default: '[]']
   selected_teacher_ids JSONB [not null, default: '[]']
+  settings_set JSONB [not null, default: '{}'] // Настройки модели распределения
   
   // Результат: массив преподавателей -> проекты -> студенты
   // JSONB который хранит массив словарей преподавателей, 

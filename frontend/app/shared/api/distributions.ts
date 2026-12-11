@@ -3,6 +3,14 @@ import api, { errorValidate } from "@/shared/api/axios";
 export type DistributionStatusValue =
   "not_started" | "queued" | "distributing" | "distributed" | "failed";
 
+export interface DistributionSettings {
+  cover_all_students?: boolean;
+  cover_all_teachers?: boolean;
+  noise_scale?: number;
+  seed?: number | null;
+  max_projects_per_teacher?: number;
+}
+
 export interface DistributionResponse {
   id: number;
   name: string;
@@ -10,6 +18,7 @@ export interface DistributionResponse {
   selected_project_ids: number[];
   selected_student_ids: number[];
   selected_teacher_ids: number[];
+  settings_set: DistributionSettings;
   result_set: Record<string, unknown> | unknown[];
   model_version: string;
   updated_at: string;
@@ -24,6 +33,7 @@ export interface DistributionRequest {
   selected_project_ids: number[];
   selected_student_ids: number[];
   selected_teacher_ids: number[];
+  settings_set?: DistributionSettings;
 }
 
 export const fetchDistributions =

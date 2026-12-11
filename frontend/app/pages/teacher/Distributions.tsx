@@ -41,6 +41,9 @@ type DistributionForm = {
   projectIds: number[];
   studentIds: number[];
   teacherIds: number[];
+  coverAllStudents: boolean;
+  coverAllTeachers: boolean;
+  seed: string;
 };
 
 const emptyForm: DistributionForm = {
@@ -48,6 +51,9 @@ const emptyForm: DistributionForm = {
   projectIds: [],
   studentIds: [],
   teacherIds: [],
+  coverAllStudents: false,
+  coverAllTeachers: false,
+  seed: "",
 };
 
 function SelectionList({
@@ -244,11 +250,15 @@ export default function Distributions() {
 
   const openEditForm = (distribution: DistributionResponse) => {
     setEditingDistribution(distribution);
+    const settings = distribution.settings_set ?? {};
     setForm({
       name: distribution.name,
       projectIds: [...distribution.selected_project_ids],
       studentIds: [...distribution.selected_student_ids],
       teacherIds: [...distribution.selected_teacher_ids],
+      coverAllStudents: settings.cover_all_students === true,
+      coverAllTeachers: settings.cover_all_teachers === true,
+      seed: typeof settings.seed === "number" ? String(settings.seed) : "",
     });
     setShowForm(true);
   };
@@ -304,6 +314,9 @@ export default function Distributions() {
       return;
     }
 
+    const seed = form.seed.trim();
+    const parsedSeed = seed === "" ? null : Number.parseInt(seed, 10);
+
     const payload = {
       name: form.name.trim(),
       selected_project_ids: form.projectIds,
@@ -314,6 +327,12 @@ export default function Distributions() {
           : currentUser
             ? [currentUser.id]
             : [],
+      settings_set: {
+        cover_all_students: form.coverAllStudents,
+        cover_all_teachers: form.coverAllTeachers,
+        seed:
+          parsedSeed !== null && !Number.isNaN(parsedSeed) ? parsedSeed : null,
+      },
     };
 
     setIsSaving(true);
@@ -451,6 +470,39 @@ export default function Distributions() {
                 selectAllLabel="Выбрать всех"
                 emptyText="Преподаватель не загружен"
               />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-4">
+              <CheckboxUI
+                value={form.coverAllStudents}
+                title="Задействовать всех студентов"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    coverAllStudents: !prev.coverAllStudents,
+                  }))
+                }
+              />
+              <CheckboxUI
+                value={form.coverAllTeachers}
+                title="Задействовать всех преподавателей"
+                onClick={() =>
+                  setForm((prev) => ({
+                    ...prev,
+                    coverAllTeachers: !prev.coverAllTeachers,
+                  }))
+                }
+              />
+              <div className="w-40">
+                <TextUI variant="label">Seed</TextUI>
+                <InputUI
+                  value={form.seed}
+                  onChange={(event) =>
+                    setForm((prev) => ({ ...prev, seed: event.target.value }))
+                  }
+                  placeholder="Не задано"
+                />
+              </div>
             </div>
 
             <div className="flex gap-2">

@@ -17,6 +17,8 @@ const emptyForm = {
   description: "",
   minStudents: "",
   maxStudents: "",
+  minTeachers: "",
+  maxTeachers: "",
   skillLevels: {} as Record<string, number>,
 };
 
@@ -54,6 +56,14 @@ export const ProjectFormCard = ({
         typeof constraints.max_students === "number"
           ? String(constraints.max_students)
           : "",
+      minTeachers:
+        typeof constraints.min_teachers === "number"
+          ? String(constraints.min_teachers)
+          : "",
+      maxTeachers:
+        typeof constraints.max_teachers === "number"
+          ? String(constraints.max_teachers)
+          : "",
       skillLevels: skillsSetToLevels(project.skills_set),
     };
   });
@@ -75,12 +85,25 @@ export const ProjectFormCard = ({
       return;
     }
 
+    const minTeachers = parseStudents(form.minTeachers);
+    const maxTeachers = parseStudents(form.maxTeachers);
+    if (
+      minTeachers !== null &&
+      maxTeachers !== null &&
+      minTeachers > maxTeachers
+    ) {
+      toast.error("Минимум преподавателей не может быть больше максимума");
+      return;
+    }
+
     onSave({
       name: form.name.trim(),
       description: form.description.trim(),
       constraints_set: {
         min_students: minStudents,
         max_students: maxStudents,
+        min_teachers: minTeachers,
+        max_teachers: maxTeachers,
       },
       skills_set: form.skillLevels,
     });
@@ -139,6 +162,38 @@ export const ProjectFormCard = ({
                 }))
               }
               placeholder="Не задано"
+            />
+          </div>
+        </div>
+
+        <div className="flex gap-3">
+          <div className="flex-1">
+            <TextUI variant="label">Минимум преподавателей</TextUI>
+
+            <InputUI
+              value={form.minTeachers}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  minTeachers: event.target.value,
+                }))
+              }
+              placeholder="1"
+            />
+          </div>
+
+          <div className="flex-1">
+            <TextUI variant="label">Максимум преподавателей</TextUI>
+
+            <InputUI
+              value={form.maxTeachers}
+              onChange={(event) =>
+                setForm((prev) => ({
+                  ...prev,
+                  maxTeachers: event.target.value,
+                }))
+              }
+              placeholder="1"
             />
           </div>
         </div>
