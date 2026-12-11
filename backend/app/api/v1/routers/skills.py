@@ -1,5 +1,5 @@
 from app.core.database import get_db
-from app.core.db import SkillDB, UserDB
+from app.core.db import UserDB
 from app.services import skill as skill_service
 from app.services.get_user import get_current_user, require_admin
 from fastapi import APIRouter, Depends, HTTPException
@@ -48,6 +48,8 @@ class SyncSkillsResponse(BaseModel):
     skills_count: int
     deleted_count: int
     deleted_skills: list[str]
+    teachers_normalized: int
+    projects_normalized: int
 
 
 @router.get("/", response_model=SkillListResponse)
@@ -74,6 +76,8 @@ def sync_skills(
         skills_count=result["skills_count"],
         deleted_count=result["deleted_count"],
         deleted_skills=result["deleted_skills"],
+        teachers_normalized=result["teachers_normalized"],
+        projects_normalized=result["projects_normalized"],
     )
 
 

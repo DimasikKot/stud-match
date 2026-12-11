@@ -59,10 +59,17 @@ export default function Skills() {
       const result = await syncSkills();
       const response = await fetchSkills();
       setSkills(response.data);
+      const normalized =
+        result.teachers_normalized + result.projects_normalized;
       toast.success(
-        result.deleted_count > 0
-          ? `Удалено навыков: ${result.deleted_count}`
-          : "Все навыки актуальны",
+        [
+          result.deleted_count > 0
+            ? `Удалено навыков: ${result.deleted_count}`
+            : "Все навыки актуальны",
+          normalized > 0 ? `Нормализовано профилей: ${normalized}` : null,
+        ]
+          .filter(Boolean)
+          .join(", "),
       );
     } catch {
       // Ошибка уже показана через errorValidate

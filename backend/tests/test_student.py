@@ -1,11 +1,8 @@
 from types import SimpleNamespace
 
 from app.core.db import FileStatus
-from app.services.student import (
-    _bounded_float,
-    _skill_value,
-    _student_skills,
-)
+from app.services.skill import _bounded_float, _skill_value
+from app.services.student import _student_skills
 
 
 def test_bounded_float_positive():

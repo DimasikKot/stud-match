@@ -4,6 +4,7 @@ from urllib.parse import quote
 from app.core.database import SessionLocal
 from app.core.db import FileStatus, RustfsObjectDB, SkillDB
 from app.services import kafka as kafka_service
+from app.services.skill import _normalized_skill_name
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
@@ -135,12 +136,14 @@ def _register_new_skills(db: Session, feature_set: Any) -> None:
     skills = feature_set.get("skills") if isinstance(feature_set, dict) else None
     if not isinstance(skills, dict):
         return
-    existing = {name.lower() for (name,) in db.query(SkillDB.name).all()}
+    existing = set()
+    for (raw_name,) in db.query(SkillDB.name).all():
+        normalized = _normalized_skill_name(raw_name)
+        if normalized is not None:
+            existing.add(normalized.lower())
     for raw_name in skills:
-        if not isinstance(raw_name, str):
-            continue
-        name = " ".join(raw_name.split())[:64]
-        if not name or name.lower() in existing:
+        name = _normalized_skill_name(raw_name)
+        if name is None or name.lower() in existing:
             continue
         db.add(SkillDB(name=name))
         existing.add(name.lower())

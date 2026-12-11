@@ -1,7 +1,7 @@
-import math
 from typing import Any, Literal
 
 from app.core.db import FileDB, FileStatus, StudentDB
+from app.services.skill import _normalized_skill_name, _skill_value
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
@@ -57,38 +57,6 @@ _PROFILE_FILE_STATUSES = {
 }
 
 
-def _bounded_float(raw_value: Any) -> float | None:
-    if isinstance(raw_value, bool):
-        return None
-    if isinstance(raw_value, str):
-        try:
-            raw_value = float(raw_value)
-        except ValueError:
-            return None
-    if not isinstance(raw_value, (int, float)):
-        return None
-
-    value = float(raw_value)
-    if not math.isfinite(value):
-        return None
-    return min(1.0, max(0.0, value))
-
-
-def _skill_value(raw_value: Any) -> float | None:
-    confidence = 1.0
-    if isinstance(raw_value, dict):
-        confidence_value = _bounded_float(raw_value.get("confidence", 1.0))
-        raw_value = raw_value.get("value")
-        if confidence_value is None:
-            return None
-        confidence = confidence_value
-
-    value = _bounded_float(raw_value)
-    if value is None:
-        return None
-    return round(value * (confidence**2), 2)
-
-
 def _student_skills(student_db: StudentDB) -> dict[str, float]:
     skills: dict[str, float] = {}
 
@@ -122,9 +90,9 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
                         f"rustfs_object: {rustfs_object.feature_set} skill name is not str"
                     )
                     continue
-                name = " ".join(raw_name.split())[:64]
+                name = _normalized_skill_name(raw_name)
                 value = _skill_value(raw_skill)
-                if not name or value is None:
+                if name is None or value is None:
                     print(
                         f"rustfs_object: {rustfs_object.feature_set} skill value is None"
                     )
