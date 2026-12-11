@@ -270,6 +270,14 @@ docker compose -f rpi5.docker-compose.yaml up -d sm-kafka
 docker compose -f rpi5.docker-compose.yaml restart sm-kafka
 ```
 
+Restart только добавляет: убранные из конфига пользователи, топики и ACL останутся в кластере (у удалённого пользователя просто не будет пароля в JAAS, поэтому войти он не сможет, но его ACL сохранятся). Для полного пересоздания кластера — удаления убранных сущностей и сброса данных топиков:
+
+```bash
+bash kafka/recreate.sh s.rpi5.docker-compose.yaml
+```
+
+В CI при изменении `kafka/entrypoint.sh`, `kafka/auth.conf.example` или `kafka/recreate.sh` кластер пересоздаётся целиком через `kafka/recreate.sh`.
+
 ### llm-worker на другой машине
 
 В `.env` на машине воркера укажите публичный адрес Kafka и креды своего пользователя `llm_worker_N` из `auth.conf` (у каждого воркера свой логин/пароль):

@@ -79,6 +79,7 @@ jobs:
             kafka_deploy:
               - 'kafka/auth.conf.example'
               - 'kafka/entrypoint.sh'
+              - 'kafka/recreate.sh'
             all_build:
               - '.github/workflows/build.yaml'
               - '.env.example'
@@ -374,10 +375,10 @@ jobs:
               $COMPOSE up -d --no-deps --force-recreate sm-postgres
             fi
 
-            # ---------- Kafka: entrypoint/auth.conf.example - пересоздание sm-kafka ----------
+            # Kafka: entrypoint или auth.conf изменились, пересоздаём кластер целиком
             if [ "$KAFKA_DEPLOY" = "true" ]; then
-              echo "=== [kafka] Restart sm-kafka (entrypoint + auth.conf) ==="
-              $COMPOSE up -d --no-deps --force-recreate sm-kafka
+              echo "=== [kafka] Full recreate sm-kafka (wipe kafka/data) ==="
+              bash kafka/recreate.sh s.rpi5.docker-compose.yaml
             fi
 
             # ---------- ALL BUILD (полный пересбор) ----------

@@ -11,6 +11,11 @@
 #   docker compose restart sm-kafka
 # (или docker compose up -d --force-recreate sm-kafka)
 #
+# Restart только добавляет: убранные из конфига user/topic/acl останутся
+# в кластере. Для полного пересоздания (удаление убранных сущностей
+# и сброс данных топиков):
+#   bash kafka/recreate.sh
+#
 # Механизм аутентификации - SASL/PLAIN поверх SASL_SSL (трафик шифруется TLS,
 # пароль внутри TLS не виден).
 #

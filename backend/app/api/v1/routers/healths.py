@@ -87,11 +87,11 @@ def _postgres_health(db: Session) -> HealthResponse:
             key = (
                 r["table_name"]
                 if r["table_schema"] == "public"
-                else f'{r["table_schema"]}.{r["table_name"]}'
+                else f"{r['table_schema']}.{r['table_name']}"
             )
             col_type = r["data_type"]
             if r["character_maximum_length"]:
-                col_type += f'({r["character_maximum_length"]})'
+                col_type += f"({r['character_maximum_length']})"
             tables.setdefault(key, {})[r["column_name"]] = col_type
 
         latency_ms = (time.perf_counter() - start_time) * 1000
@@ -508,15 +508,11 @@ def get_kafka_health():
 
 
 class KafkaTopic(str, enum.Enum):
-    FEATURES_TASKS = "features.tasks"
-    FEATURES_RESULTS = "features.results"
-    DISTRIBUTION_TASKS = "distribution.tasks"
-    DISTRIBUTION_RESULTS = "distribution.results"
+    FEATURES_TASKS = settings.KAFKA_FTRS_TASKS_TOPIC
+    DISTRIBUTION_TASKS = settings.KAFKA_DIST_TASKS_TOPIC
 
 
 class KafkaGroup(str, enum.Enum):
-    R_FEATURES = "sm-backend-features"
-    R_DISTRIBUTION = "sm-backend-distribution"
     W_FEATURES = "sm-worker-features"
     W_DISTRIBUTION = "sm-worker-distribution"
 
@@ -529,13 +525,7 @@ class KafkaGroup(str, enum.Enum):
 def get_kafka_topic_messages(topic_name: KafkaTopic):
     if topic_name == KafkaTopic.FEATURES_TASKS:
         group = KafkaGroup.W_FEATURES
-    elif topic_name == KafkaTopic.FEATURES_RESULTS:
-        group = KafkaGroup.R_FEATURES
     elif topic_name == KafkaTopic.DISTRIBUTION_TASKS:
         group = KafkaGroup.W_DISTRIBUTION
-    elif topic_name == KafkaTopic.DISTRIBUTION_RESULTS:
-        group = KafkaGroup.R_DISTRIBUTION
-    else:
-        group = None
 
     return _kafka_topic_messages(topic_name, group)
