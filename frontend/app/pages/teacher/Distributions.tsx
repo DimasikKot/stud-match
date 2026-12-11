@@ -50,7 +50,7 @@ const emptyForm: DistributionForm = {
   projectIds: [],
   studentIds: [],
   teacherIds: [],
-  algorithm: "matching-v5",
+  algorithm: "matching-v6",
 };
 
 function SelectionList({
@@ -252,7 +252,7 @@ export default function Distributions() {
       projectIds: [...distribution.selected_project_ids],
       studentIds: [...distribution.selected_student_ids],
       teacherIds: [...distribution.selected_teacher_ids],
-      algorithm: distribution.settings_set?.algorithm ?? "matching-v5",
+      algorithm: distribution.settings_set?.algorithm ?? "matching-v6",
     });
     setShowForm(true);
   };
@@ -460,7 +460,17 @@ export default function Distributions() {
 
             <div>
               <TextUI variant="label">Алгоритм распределения</TextUI>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-2">
+                <ButtonUI
+                  variant={
+                    form.algorithm === "matching-v6" ? "primary" : "secondary"
+                  }
+                  onClick={() =>
+                    setForm((prev) => ({ ...prev, algorithm: "matching-v6" }))
+                  }
+                >
+                  v6: уникальность по вариантам
+                </ButtonUI>
                 <ButtonUI
                   variant={
                     form.algorithm === "matching-v5" ? "primary" : "secondary"

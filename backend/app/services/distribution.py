@@ -53,9 +53,9 @@ def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
             max_projects = 1
     max_projects = max(max_projects, 1)
 
-    algorithm = raw.get("algorithm", "matching-v5")
-    if algorithm not in {"matching-v4", "matching-v5"}:
-        algorithm = "matching-v5"
+    algorithm = raw.get("algorithm", "matching-v6")
+    if algorithm not in {"matching-v4", "matching-v5", "matching-v6"}:
+        algorithm = "matching-v6"
 
     return {
         "cover_all_students": raw.get("cover_all_students") is True,

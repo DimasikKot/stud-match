@@ -39,7 +39,7 @@ def _backend_get(url: str, timeout: int = 60):
     return urllib.request.urlopen(request, timeout=timeout, context=_ssl_context(url))
 
 
-def _backend_post(url: str, payload: dict, timeout: int = 60) -> None:
+def _backend_post(url: str, payload: dict, timeout: int = 60) -> dict:
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode(),
@@ -52,7 +52,7 @@ def _backend_post(url: str, payload: dict, timeout: int = 60) -> None:
     with urllib.request.urlopen(
         request, timeout=timeout, context=_ssl_context(url)
     ) as response:
-        response.read()
+        return json.loads(response.read())
 
 
 def _result(rustfs_object_id: int, status: str, feature_set: dict | None) -> dict:
@@ -109,7 +109,14 @@ def task(task: dict) -> bool:
         url = (
             f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}/result"
         )
-        _backend_post(url, payload)
+        body = _backend_post(url, payload)
+        if not body.get("success"):
+            print(
+                f"[features-mbart] object {rustfs_object_id}: "
+                f"бекенд не смог сохранить результат: {body.get('detail')}",
+                flush=True,
+            )
+            return False
         print(f"+ {rustfs_object_id} {payload['status']}", flush=True)
         return True
     except Exception as exc:

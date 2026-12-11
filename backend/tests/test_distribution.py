@@ -16,7 +16,7 @@ def test_normalize_distribution_settings_defaults():
         "noise_scale": 0.1,
         "seed": None,
         "max_projects_per_teacher": 1,
-        "algorithm": "matching-v5",
+        "algorithm": "matching-v6",
     }
     assert normalize_distribution_settings("bad") == normalize_distribution_settings(
         None
@@ -55,7 +55,7 @@ def test_normalize_distribution_settings_invalid():
     assert settings["max_projects_per_teacher"] == 1
     assert (
         normalize_distribution_settings({"algorithm": "unknown"})["algorithm"]
-        == "matching-v5"
+        == "matching-v6"
     )
     assert (
         normalize_distribution_settings(

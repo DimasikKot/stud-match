@@ -3,9 +3,14 @@
 Для каждого проекта подбираются до трёх вариантов состава студентов.
 Алгоритм выбирается настройкой settings["algorithm"]:
 
-matching-v5 (по умолчанию): для каждого проекта независимо подбираются
+matching-v5: для каждого проекта независимо подбираются
 до трёх непересекающихся вариантов. Студент не может попасть в два
 варианта одного проекта, но может использоваться в разных проектах.
+
+matching-v6: как matching-v5, но дополнительно студент может попасть
+в вариант с одним и тем же номером только в одном проекте: в первом
+варианте только в одном проекте, во втором только в другом, в третьем
+только в третьем. Между разными номерами вариантов повторы разрешены.
 
 matching-v4: дополнительно студент, попавший в любой вариант любого
 проекта, не может быть выбран ни в одном другом проекте. Раздача идёт
@@ -26,9 +31,10 @@ from itertools import combinations
 
 MODEL_VERSIONS = {
     "matching-v4": "matching-v4 уникальные варианты студентов",
-    "matching-v5": "matching-v5 независимые варианты проектов",
+    "matching-v5": "matching-v5 независимые варианты студентов между проектами",
+    "matching-v6": "matching-v6 уникальные варианты студентов между слотами",
 }
-_DEFAULT_ALGORITHM = "matching-v5"
+_DEFAULT_ALGORITHM = "matching-v6"
 _ALGORITHMS = frozenset(MODEL_VERSIONS)
 MODEL_VERSION = MODEL_VERSIONS[_DEFAULT_ALGORITHM]
 
@@ -318,20 +324,17 @@ def model_version_for(settings: dict | None) -> str:
     return MODEL_VERSIONS[_algorithm(settings)]
 
 
-def _assign_variant(
-    entry: dict, available: list[int], used: set[int], total: int
-) -> bool:
+def _pick_variant(entry: dict, available: list[int], total: int) -> tuple | None:
     best = _best_variant(entry["space"], available, entry["has_empty"], total)
     if best is None:
-        return False
+        return None
     combo, error = best
-    used.update(combo)
     if not combo:
         entry["has_empty"] = True
     entry["project"]["variants"].append(
         _render_variant(combo, error, entry["records"], entry["space"]["attr_set"])
     )
-    return True
+    return combo
 
 
 def _distribute_global(entries: list[dict], total: int) -> None:
@@ -339,7 +342,9 @@ def _distribute_global(entries: list[dict], total: int) -> None:
     for _ in range(_MAX_VARIANTS):
         for entry in entries:
             available = [i for i in range(total) if i not in used]
-            _assign_variant(entry, available, used, total)
+            combo = _pick_variant(entry, available, total)
+            if combo is not None:
+                used.update(combo)
 
 
 def _distribute_per_project(entries: list[dict], total: int) -> None:
@@ -347,7 +352,22 @@ def _distribute_per_project(entries: list[dict], total: int) -> None:
         used: set[int] = set()
         for _ in range(_MAX_VARIANTS):
             available = [i for i in range(total) if i not in used]
-            _assign_variant(entry, available, used, total)
+            combo = _pick_variant(entry, available, total)
+            if combo is not None:
+                used.update(combo)
+
+
+def _distribute_per_variant(entries: list[dict], total: int) -> None:
+    own_used = {id(entry): set() for entry in entries}
+    for _ in range(_MAX_VARIANTS):
+        round_used: set[int] = set()
+        for entry in entries:
+            blocked = own_used[id(entry)] | round_used
+            available = [i for i in range(total) if i not in blocked]
+            combo = _pick_variant(entry, available, total)
+            if combo is not None:
+                own_used[id(entry)].update(combo)
+                round_used.update(combo)
 
 
 def run_distribution(
@@ -409,8 +429,11 @@ def run_distribution(
         )
 
     total = len(student_records)
-    if _algorithm(settings) == "matching-v4":
+    algorithm = _algorithm(settings)
+    if algorithm == "matching-v4":
         _distribute_global(entries, total)
+    elif algorithm == "matching-v6":
+        _distribute_per_variant(entries, total)
     else:
         _distribute_per_project(entries, total)
 

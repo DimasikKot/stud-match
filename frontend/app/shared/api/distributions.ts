@@ -3,7 +3,8 @@ import api, { errorValidate } from "@/shared/api/axios";
 export type DistributionStatusValue =
   "not_started" | "queued" | "distributing" | "distributed" | "failed";
 
-export type DistributionAlgorithm = "matching-v4" | "matching-v5";
+export type DistributionAlgorithm =
+  "matching-v4" | "matching-v5" | "matching-v6";
 
 export interface DistributionSettings {
   cover_all_students?: boolean;
