@@ -46,14 +46,14 @@ describe("skillsSetToLevels", () => {
 });
 
 describe("projectSkillColumns", () => {
-  test("uses project skills first and adds student skills", () => {
+  test("collects project and student skills", () => {
     expect(
       projectSkillColumns({
         skills: { python: 0.6, sql: 0.4 },
         students: [{ skills: { sql: 0.5, docker: 0.7 } }],
         variants: [{ students: [{ skills: { git: 0.8 } }] }],
       }),
-    ).toEqual(["python", "sql", "docker", "git"]);
+    ).toEqual(["sql", "docker", "git", "python"]);
   });
 
   test("collects skills only from variants", () => {
@@ -69,6 +69,26 @@ describe("projectSkillColumns", () => {
         ],
       }),
     ).toEqual(["django", "python"]);
+  });
+
+  test("sorts skills by student count", () => {
+    expect(
+      projectSkillColumns({
+        skills: { python: 0.6, django: 0.4, analysis: 0.4 },
+        variants: [
+          {
+            students: [
+              {
+                student_id: 1,
+                skills: { python: 0.3, django: 0.5, analysis: 0.2 },
+              },
+              { student_id: 2, skills: { python: 0.3, django: 0.5 } },
+              { student_id: 3, skills: { python: 0.3 } },
+            ],
+          },
+        ],
+      }),
+    ).toEqual(["python", "django", "analysis"]);
   });
 
   test("returns empty list without skills", () => {

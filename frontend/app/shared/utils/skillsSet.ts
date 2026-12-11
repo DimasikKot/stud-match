@@ -14,6 +14,10 @@ export const skillsSetToLevels = (
 
 type SkillOwner = {
   skills?: Record<string, number>;
+  student_id?: number;
+  id?: number;
+  name?: string;
+  fullname?: string;
 };
 
 type SkillProject = {
@@ -24,21 +28,42 @@ type SkillProject = {
 
 export const projectSkillColumns = (project: SkillProject): string[] => {
   const columns: string[] = [];
+  const skillStudents = new Map<string, Set<string>>();
   const addColumn = (skill: string) => {
-    if (!columns.includes(skill)) columns.push(skill);
+    if (!skillStudents.has(skill)) {
+      skillStudents.set(skill, new Set());
+      columns.push(skill);
+    }
   };
 
   Object.keys(project.skills ?? {}).forEach(addColumn);
-  (project.students ?? []).forEach((student) =>
-    Object.keys(student.skills ?? {}).forEach(addColumn),
-  );
-  (project.variants ?? []).forEach((variant) =>
-    (variant.students ?? []).forEach((student) =>
-      Object.keys(student.skills ?? {}).forEach(addColumn),
-    ),
-  );
 
-  return columns;
+  const students = [
+    ...(project.students ?? []),
+    ...(project.variants ?? []).flatMap((variant) => variant.students ?? []),
+  ];
+  let fallbackIndex = 0;
+  students.forEach((student) => {
+    const studentKey = String(
+      student.student_id ??
+        student.id ??
+        student.fullname ??
+        student.name ??
+        `student:${fallbackIndex}`,
+    );
+    fallbackIndex += 1;
+    Object.keys(student.skills ?? {}).forEach((skill) => {
+      addColumn(skill);
+      skillStudents.get(skill)?.add(studentKey);
+    });
+  });
+
+  const order = new Map(columns.map((skill, index) => [skill, index]));
+  return [...columns].sort(
+    (a, b) =>
+      (skillStudents.get(b)?.size ?? 0) - (skillStudents.get(a)?.size ?? 0) ||
+      (order.get(a) ?? 0) - (order.get(b) ?? 0),
+  );
 };
 
 export const formatSkillValue = (value: number): string =>
