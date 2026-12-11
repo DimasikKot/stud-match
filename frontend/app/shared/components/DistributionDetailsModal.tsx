@@ -318,7 +318,7 @@ function FlatResult({ result }: { result: NormalizedResult }) {
 
       <div className="flex flex-col gap-3">
         {projects.map((project, index) => {
-          const coverageEntries = Object.entries(project.coverage ?? {});
+          // const coverageEntries = Object.entries(project.coverage ?? {});
           const teachers =
             project.teachers && project.teachers.length > 0
               ? project.teachers.map(teacherEntityLabel)
@@ -387,7 +387,7 @@ function FlatResult({ result }: { result: NormalizedResult }) {
                 )}
               </div>
 
-              {coverageEntries.length > 0 && (
+              {/* {coverageEntries.length > 0 && (
                 <div className="mt-3">
                   <TextUI variant="label" className="mb-1">
                     Покрытие навыков
@@ -404,7 +404,7 @@ function FlatResult({ result }: { result: NormalizedResult }) {
                     ))}
                   </div>
                 </div>
-              )}
+              )} */}
             </div>
           );
         })}

@@ -69,8 +69,8 @@ export const ProjectFormCard = ({
   });
 
   const handleSave = () => {
-    if (!form.name.trim() || !form.description.trim()) {
-      toast.error("Заполните название и описание");
+    if (!form.name.trim()) {
+      toast.error("Заполните название");
       return;
     }
 
