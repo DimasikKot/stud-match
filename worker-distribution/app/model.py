@@ -1,10 +1,12 @@
 """Модель распределения студентов по проектам.
 
-Для каждого проекта независимо подбираются до трёх вариантов состава
-студентов: лучший по покрытию целевого вектора навыков, затем
-следующие по качеству. Студенты могут повторяться в разных проектах
-и вариантах. Преподаватель определяется владельцем проекта и может
-вести несколько проектов.
+Для каждого проекта подбираются до трёх вариантов состава студентов.
+Варианты полностью непересекающиеся: студент, попавший в любой вариант
+любого проекта, не может быть выбран ни в одном другом варианте.
+Раздача идёт раундами: сначала каждому проекту подбирается лучший
+вариант, затем второй вариант без уже занятых студентов, затем третий.
+Преподаватель определяется владельцем проекта и может вести несколько
+проектов.
 
 Качество варианта оценивается среднеквадратичным отклонением группового
 вектора покрытия от целевого вектора проекта. При равной ошибке
@@ -15,7 +17,7 @@ import bisect
 import math
 from itertools import combinations
 
-MODEL_VERSION = "matching-v3 варианты студентов"
+MODEL_VERSION = "matching-v4 уникальные варианты студентов"
 
 _EPS = 1e-12
 _MAX_PASSES = 200
@@ -23,7 +25,6 @@ _MAX_EVALS = 100_000
 _EXACT_MAX_LEAVES = 250_000
 _MAX_VARIANTS = 3
 _MAX_SIZES = 10
-_TOP_PER_SIZE = 3
 
 
 def _skill_value(raw) -> float | None:
@@ -86,8 +87,7 @@ def _covered(vectors: list[dict], attrs: list[str]) -> dict[str, float]:
     for vector in vectors:
         for key in attrs:
             value = vector.get(key, 0.0)
-            if value > covered[key]:
-                covered[key] = value
+            covered[key] = max(covered[key], value)
     return covered
 
 
@@ -207,11 +207,12 @@ def _size_candidates(
     size: int,
     target: dict,
     attrs: list[str],
+    k: int,
 ) -> list[tuple]:
-    exact = _exact_candidates(pvecs, size, target, attrs, _TOP_PER_SIZE)
+    exact = _exact_candidates(pvecs, size, target, attrs, k)
     if exact is not None:
         return exact
-    return _heuristic_candidates(pvecs, size, target, attrs, _TOP_PER_SIZE)
+    return _heuristic_candidates(pvecs, size, target, attrs, k)
 
 
 def _candidate_sizes(min_size: int, max_size: int | None, n: int) -> list[int]:
@@ -228,51 +229,71 @@ def _candidate_sizes(min_size: int, max_size: int | None, n: int) -> list[int]:
     return [sizes[i] for i in indexes]
 
 
-def _project_variants(student_records: list[dict], project: dict) -> list[dict]:
+def _project_search_space(student_records: list[dict], project: dict) -> dict:
     attrs = sorted(project["vector"])
-    target = {key: project["vector"][key] for key in attrs}
     attr_set = set(attrs)
     pvecs = [
         {key: value for key, value in record["vector"].items() if key in attr_set}
         for record in student_records
     ]
-
     min_size, max_size = _project_sizes(project)
-    candidates: dict[tuple, float] = {}
-    for size in _candidate_sizes(min_size, max_size, len(pvecs)):
-        for error, combo in _size_candidates(pvecs, size, target, attrs):
-            candidates[combo] = error
+    return {
+        "attrs": attrs,
+        "target": {key: project["vector"][key] for key in attrs},
+        "attr_set": attr_set,
+        "pvecs": pvecs,
+        "min_size": min_size,
+        "max_size": max_size,
+    }
 
-    ranked = sorted(
+
+def _best_variant(
+    space: dict, available: list[int], skip_empty: bool, total: int
+) -> tuple[tuple, float] | None:
+    min_required = space["min_size"] if total >= space["min_size"] else 0
+    if len(available) < min_required:
+        return None
+    sub_pvecs = [space["pvecs"][i] for i in available]
+    candidates: dict[tuple, float] = {}
+    for size in _candidate_sizes(space["min_size"], space["max_size"], len(available)):
+        for error, combo in _size_candidates(
+            sub_pvecs, size, space["target"], space["attrs"], 1
+        ):
+            candidates[combo] = error
+    if skip_empty:
+        candidates.pop((), None)
+    if not candidates:
+        return None
+    combo, error = min(
         candidates.items(),
         key=lambda item: (item[1], len(item[0]), item[0]),
     )
+    return tuple(sorted(available[i] for i in combo)), error
 
-    variants = []
-    for combo, error in ranked[:_MAX_VARIANTS]:
-        members = []
-        for index in sorted(combo):
-            record = student_records[index]
-            skills = {
-                key: round(value, 4)
-                for key, value in record["vector"].items()
-                if key in attr_set
-            }
-            members.append(
-                {
-                    "student_id": record["id"],
-                    "name": record["name"],
-                    "skills": skills,
-                }
-            )
-        variants.append(
+
+def _render_variant(
+    combo: tuple, error: float, student_records: list[dict], attr_set: set[str]
+) -> dict:
+    members = []
+    for index in sorted(combo):
+        record = student_records[index]
+        skills = {
+            key: round(value, 4)
+            for key, value in record["vector"].items()
+            if key in attr_set
+        }
+        members.append(
             {
-                "students": members,
-                "size": len(combo),
-                "error": round(error, 4),
+                "student_id": record["id"],
+                "name": record["name"],
+                "skills": skills,
             }
         )
-    return variants
+    return {
+        "students": members,
+        "size": len(combo),
+        "error": round(error, 4),
+    }
 
 
 def run_distribution(
@@ -303,6 +324,7 @@ def run_distribution(
 
     groups: dict = {}
     group_order: list = []
+    entries = []
     for index, record in enumerate(project_records):
         source = projects[index]
         owner_id = source.get("user_id")
@@ -314,16 +336,41 @@ def run_distribution(
                 "projects": [],
             }
             group_order.append(key)
-        groups[key]["projects"].append(
+        project_out = {
+            "project_id": record["id"],
+            "name": record["name"],
+            "skills": {
+                skill: round(value, 4) for skill, value in record["vector"].items()
+            },
+            "variants": [],
+        }
+        groups[key]["projects"].append(project_out)
+        entries.append(
             {
-                "project_id": record["id"],
-                "name": record["name"],
-                "skills": {
-                    skill: round(value, 4) for skill, value in record["vector"].items()
-                },
-                "variants": _project_variants(student_records, record),
+                "project": project_out,
+                "records": student_records,
+                "space": _project_search_space(student_records, record),
+                "has_empty": False,
             }
         )
+
+    used: set[int] = set()
+    total = len(student_records)
+    for _ in range(_MAX_VARIANTS):
+        for entry in entries:
+            available = [i for i in range(total) if i not in used]
+            best = _best_variant(entry["space"], available, entry["has_empty"], total)
+            if best is None:
+                continue
+            combo, error = best
+            used.update(combo)
+            if not combo:
+                entry["has_empty"] = True
+            entry["project"]["variants"].append(
+                _render_variant(
+                    combo, error, entry["records"], entry["space"]["attr_set"]
+                )
+            )
 
     result = [groups[key] for key in group_order]
     result.sort(

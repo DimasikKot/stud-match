@@ -2,7 +2,6 @@ import math
 import random
 
 import pytest
-
 from app.model import (
     _candidate_sizes,
     _covered,
@@ -222,11 +221,11 @@ def test_run_distribution_ignores_teacher_constraints():
     assert result[0]["projects"][0]["variants"]
 
 
-def test_run_distribution_students_repeat_across_projects():
+def test_run_distribution_students_do_not_repeat_across_projects():
     students = [_student(1, {"python": 1.0}), _student(2, {"sql": 1.0})]
     projects = [
         _project(100, {"python": 1.0}, user_id=1),
-        _project(101, {"python": 1.0}, user_id=2),
+        _project(101, {"sql": 1.0}, user_id=2),
     ]
     result = run_distribution(students, [], projects)
     first_ids = {
@@ -239,7 +238,50 @@ def test_run_distribution_students_repeat_across_projects():
         for v in result[1]["projects"][0]["variants"]
         for s in v["students"]
     }
-    assert 1 in first_ids and 1 in second_ids
+    assert first_ids and second_ids
+    assert first_ids.isdisjoint(second_ids)
+
+
+def test_run_distribution_variants_within_project_are_disjoint():
+    students = [_student(i, {"python": round(0.9 - i * 0.01, 2)}) for i in range(1, 9)]
+    projects = [
+        _project(
+            100,
+            {"python": 1.0},
+            {"min_students": 1, "max_students": 2},
+            user_id=1,
+        )
+    ]
+    result = run_distribution(students, [], projects)
+    variants = result[0]["projects"][0]["variants"]
+    assert len(variants) == 3
+    seen = set()
+    for variant in variants:
+        ids = set(_variant_student_ids(variant))
+        assert ids.isdisjoint(seen)
+        seen |= ids
+
+
+def test_run_distribution_later_variant_excludes_earlier_students():
+    students = [
+        _student(1, {"python": 1.0, "sql": 1.0}),
+        _student(2, {"python": 0.9, "sql": 0.9}),
+        _student(3, {"python": 0.1, "sql": 0.1}),
+    ]
+    projects = [
+        _project(
+            100,
+            {"python": 1.0, "sql": 1.0},
+            {"min_students": 2, "max_students": 2},
+            user_id=1,
+        )
+    ]
+    result = run_distribution(students, [], projects)
+    variants = result[0]["projects"][0]["variants"]
+    assert variants
+    first_ids = set(_variant_student_ids(variants[0]))
+    for variant in variants[1:]:
+        assert set(_variant_student_ids(variant)).isdisjoint(first_ids)
 
 
 def test_run_distribution_student_skills_are_matched_to_project():
