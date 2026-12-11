@@ -7,8 +7,6 @@ from app.config import settings
 from app.extract import SkippedFile, extract_text, limit_chunks, split_chunks
 from app.llm import MODEL_VERSION, extract_chunk_skills, merge_skills
 
-from kafka import KafkaProducer
-
 
 class TaskResponse:
     def __init__(
@@ -33,6 +31,31 @@ def _ssl_context(url: str) -> ssl.SSLContext | None:
     return context
 
 
+def _auth_headers() -> dict:
+    return {"Authorization": f"Bearer {settings.KAFKA_ACCESS_TOKEN}"}
+
+
+def _backend_get(url: str, timeout: int = 60):
+    request = urllib.request.Request(url, headers=_auth_headers())
+    return urllib.request.urlopen(request, timeout=timeout, context=_ssl_context(url))
+
+
+def _backend_post(url: str, payload: dict, timeout: int = 60) -> None:
+    request = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode(),
+        headers={
+            "Content-Type": "application/json",
+            **_auth_headers(),
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(
+        request, timeout=timeout, context=_ssl_context(url)
+    ) as response:
+        response.read()
+
+
 def _result(rustfs_object_id: int, status: str, feature_set: dict | None) -> dict:
     return TaskResponse(
         rustfs_object_id=rustfs_object_id,
@@ -42,7 +65,7 @@ def _result(rustfs_object_id: int, status: str, feature_set: dict | None) -> dic
     ).__dict__
 
 
-def task(producer: KafkaProducer, task: dict) -> bool:
+def task(task: dict) -> bool:
     rustfs_object_id = task["rustfs_object_id"]
     extension = task["extension"]
     print(
@@ -52,9 +75,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
 
     try:
         url = f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}"
-        with urllib.request.urlopen(
-            url, timeout=60, context=_ssl_context(url)
-        ) as response:
+        with _backend_get(url) as response:
             body = json.loads(response.read())
         if not body.get("success"):
             raise RuntimeError(f"backend ответил success=false: {body}")
@@ -89,7 +110,10 @@ def task(producer: KafkaProducer, task: dict) -> bool:
         )
 
     try:
-        producer.send(settings.KAFKA_RESULTS_TOPIC, payload).get(timeout=10)
+        url = (
+            f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}/result"
+        )
+        _backend_post(url, payload)
         print(f"[features] + {rustfs_object_id} {payload['status']}", flush=True)
         return True
     except Exception as exc:
@@ -148,9 +172,7 @@ def read_content(rustfs_object_id: int) -> bytes:
     """Скачивает файл целиком через backend, с ограничением по размеру."""
     url = f"{settings.BACKEND_URL}/internal/rustfs-objects/{rustfs_object_id}/content"
     buffer = bytearray()
-    with urllib.request.urlopen(
-        url, timeout=120, context=_ssl_context(url)
-    ) as response:
+    with _backend_get(url, timeout=120) as response:
         while chunk := response.read(64 * 1024):
             buffer += chunk
             if len(buffer) > settings.MAX_FILE_BYTES:

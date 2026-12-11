@@ -1,9 +1,5 @@
-import threading
-from contextlib import asynccontextmanager
-
 import urllib3
 from app.api.v1.endpoints import api_router
-from app.services import distribution, rustfs_object
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.openapi.utils import get_openapi
@@ -14,26 +10,7 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # from app.services import tags as tags_service
 
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    consumer_threads = [
-        threading.Thread(
-            target=rustfs_object.results_consumer_loop,
-            daemon=True,
-            name="kafka-features-results",
-        ),
-        threading.Thread(
-            target=distribution.results_consumer_loop,
-            daemon=True,
-            name="kafka-distribution-results",
-        ),
-    ]
-    for thread in consumer_threads:
-        thread.start()
-    yield
-
-
-app: FastAPI = FastAPI(root_path="/backend", lifespan=lifespan)
+app: FastAPI = FastAPI(root_path="/backend")
 
 
 def _fix_binary_schema(node):

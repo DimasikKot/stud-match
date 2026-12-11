@@ -1,14 +1,15 @@
 from datetime import datetime
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, field_validator
-from sqlalchemy.orm import Session
-
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.db import DistributionStatus, UserDB
 from app.services import distribution as distribution_service
 from app.services.get_user import get_current_user
+from app.services.worker_auth import require_worker_token
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy.orm import Session
 
 router = APIRouter(
     prefix="/distributions",
@@ -170,8 +171,10 @@ async def delete_distribution(
     return MessageResponse(detail="Распределение успешно удалено!", success=True)
 
 
-internal_router: APIRouter = APIRouter(
-    prefix="/internal/distributions", tags=["Internal"]
+worker_router: APIRouter = APIRouter(
+    prefix="/internal/distributions",
+    tags=["Workers"],
+    dependencies=[Depends(require_worker_token(settings.KAFKA_DIST_ACCESS_TOKEN))],
 )
 
 
@@ -191,7 +194,7 @@ class DistributionEntitiesResponse(BaseModel):
     settings: dict[str, Any] = Field(default_factory=dict)
 
 
-@internal_router.get(
+@worker_router.get(
     "/{distribution_id}/entities",
     response_model=DistributionEntitiesResponse,
 )
@@ -209,7 +212,7 @@ async def get_distribution_entities(
     return DistributionEntitiesResponse(**entities)
 
 
-@internal_router.post(
+@worker_router.post(
     "/{distribution_id}/result",
     response_model=MessageResponse,
 )

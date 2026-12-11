@@ -30,8 +30,9 @@ class _Settings(BaseSettings):
     KAFKA_PASSWORD: str = ""
 
     KAFKA_TASKS_TOPIC: str = ""
-    KAFKA_RESULTS_TOPIC: str = ""
     KAFKA_CONSUMER_GROUP: str = ""
+
+    KAFKA_ACCESS_TOKEN: str = ""
 
     model_config = SettingsConfigDict(
         env_file=".env",

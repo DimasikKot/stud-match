@@ -2,10 +2,12 @@ import mimetypes
 from datetime import timedelta
 from typing import Any
 
+from app.core.config import settings
 from app.core.database import get_db
 from app.core.db import FileStatus, RustfsObjectDB
 from app.services import rustfs_object
 from app.services.get_user import require_admin
+from app.services.worker_auth import require_worker_token
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel
 from pydantic.config import ConfigDict
@@ -142,10 +144,14 @@ async def reset_features(
     return MessageResponse(detail=f"Сброшено статусов: {count}", success=True)
 
 
-internal_router: APIRouter = APIRouter(prefix="/internal", tags=["Internal"])
+worker_router: APIRouter = APIRouter(
+    prefix="/internal",
+    tags=["Workers"],
+    dependencies=[Depends(require_worker_token(settings.KAFKA_FTRS_ACCESS_TOKEN))],
+)
 
 
-@internal_router.get("/rustfs-objects/{rustfs_object_id}/content")
+@worker_router.get("/rustfs-objects/{rustfs_object_id}/content")
 async def get_rustfs_object_content(
     rustfs_object_id: int,
     db: Session = Depends(get_db),
@@ -165,7 +171,7 @@ async def get_rustfs_object_content(
     )
 
 
-@internal_router.get("/rustfs-objects/{rustfs_object_id}")
+@worker_router.get("/rustfs-objects/{rustfs_object_id}")
 async def update_rustfs_object_status(
     rustfs_object_id: int,
     db: Session = Depends(get_db),
@@ -182,3 +188,18 @@ async def update_rustfs_object_status(
         "status": previous_status,
         "model_version": model_version,
     }
+
+
+@worker_router.post(
+    "/rustfs-objects/{rustfs_object_id}/result",
+    response_model=MessageResponse,
+)
+async def apply_feature_result_endpoint(
+    rustfs_object_id: int,
+    payload: dict[str, Any],
+):
+    """Принимает результат извлечения признаков от воркера features
+    и записывает его в rustfs_objects."""
+    payload["rustfs_object_id"] = rustfs_object_id
+    success = rustfs_object.apply_feature_result(payload)
+    return MessageResponse(detail="Результат принят", success=success)

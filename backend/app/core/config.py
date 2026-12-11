@@ -44,11 +44,10 @@ class _Settings(BaseSettings):
     KAFKA_PASSWORD: str = ""
 
     KAFKA_FTRS_TASKS_TOPIC: str = ""
-    KAFKA_FTRS_RESULTS_TOPIC: str = ""
-    KAFKA_FTRS_CONSUMER_GROUP: str = ""
+    KAFKA_FTRS_ACCESS_TOKEN: str = ""
+
     KAFKA_DIST_TASKS_TOPIC: str = ""
-    KAFKA_DIST_RESULTS_TOPIC: str = ""
-    KAFKA_DIST_CONSUMER_GROUP: str = ""
+    KAFKA_DIST_ACCESS_TOKEN: str = ""
 
     @property
     def DATABASE_URL(self) -> str:

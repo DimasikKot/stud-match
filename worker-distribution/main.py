@@ -8,7 +8,7 @@ from app.config import settings
 from app.task import task
 from fastapi import FastAPI
 
-from kafka import KafkaConsumer, KafkaProducer
+from kafka import KafkaConsumer
 
 
 def _security_protocol() -> str:
@@ -80,12 +80,8 @@ def health():
 
 
 def kafka_loop():
-    producer = KafkaProducer(
-        value_serializer=lambda value: json.dumps(value).encode(),
-        **_kafka_kwargs(),
-    )
     print(
-        f"[distribution] kafka {settings.KAFKA_TASKS_TOPIC} -> {settings.KAFKA_RESULTS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
+        f"[distribution] kafka {settings.KAFKA_TASKS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
         flush=True,
     )
     while True:
@@ -106,7 +102,7 @@ def kafka_loop():
                     print(f"[distribution] skip malformed task: {value!r}", flush=True)
                     consumer.commit()
                     continue
-                if not task(producer, value):
+                if not task(value):
                     raise RuntimeError(
                         f"[distribution] task {value.get('distribution_id')}: "
                         f"результат не отправлен, оффсет не коммитим"

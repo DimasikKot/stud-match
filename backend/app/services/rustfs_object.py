@@ -1,4 +1,3 @@
-import time
 from typing import Any
 from urllib.parse import quote
 
@@ -177,48 +176,6 @@ def apply_feature_result(payload: dict) -> bool:
         return False
     finally:
         db.close()
-
-
-def results_consumer_loop() -> None:
-    """Фоновый поток: читает результаты из топика
-    features.results и записывает их в rustfs_objects."""
-    while True:
-        consumer = None
-        try:
-            consumer = kafka_service.results_consumer(
-                kafka_service.settings.KAFKA_FTRS_RESULTS_TOPIC,
-                kafka_service.settings.KAFKA_FTRS_CONSUMER_GROUP,
-            )
-            for message in consumer:
-                payload = message.value
-                if apply_feature_result(payload):
-                    print(
-                        f"[kafka] features result: {payload.get('rustfs_object_id')}",
-                        flush=True,
-                    )
-                    consumer.commit()
-                    continue
-                if (
-                    not isinstance(payload, dict)
-                    or payload.get("rustfs_object_id") is None
-                ):
-                    print(
-                        "[kafka] features result: пропускаю сообщение "
-                        "без rustfs_object_id",
-                        flush=True,
-                    )
-                    consumer.commit()
-                    continue
-                raise RuntimeError(
-                    f"[kafka] features result: не удалось обработать объект "
-                    f"{payload['rustfs_object_id']}, оффсет не коммитим"
-                )
-        except Exception as exc:
-            print(f"[kafka] features consumer error: {exc}", flush=True)
-            time.sleep(5)
-        finally:
-            if consumer is not None:
-                consumer.close()
 
 
 def update_rustfs_object(

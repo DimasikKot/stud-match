@@ -3,8 +3,6 @@ import ssl
 import urllib.request
 from datetime import datetime, timedelta
 
-from kafka import KafkaProducer
-
 from app.config import settings
 from app.model import MODEL_VERSION, run_distribution
 
@@ -18,9 +16,16 @@ def _ssl_context(url: str) -> ssl.SSLContext | None:
     return context
 
 
+def _auth_headers() -> dict:
+    return {"Authorization": f"Bearer {settings.KAFKA_ACCESS_TOKEN}"}
+
+
 def _backend_get(path: str) -> dict:
     url = f"{settings.BACKEND_URL}{path}"
-    with urllib.request.urlopen(url, timeout=60, context=_ssl_context(url)) as response:
+    request = urllib.request.Request(url, headers=_auth_headers())
+    with urllib.request.urlopen(
+        request, timeout=60, context=_ssl_context(url)
+    ) as response:
         return json.loads(response.read())
 
 
@@ -29,7 +34,10 @@ def _backend_post(path: str, payload: dict) -> None:
     request = urllib.request.Request(
         url,
         data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json"},
+        headers={
+            "Content-Type": "application/json",
+            **_auth_headers(),
+        },
         method="POST",
     )
     with urllib.request.urlopen(
@@ -54,9 +62,12 @@ def _send_status(distribution_id: int, status: str) -> bool:
         return False
 
 
-def _send_result(producer: KafkaProducer, payload: dict) -> bool:
+def _send_result(payload: dict) -> bool:
     try:
-        producer.send(settings.KAFKA_RESULTS_TOPIC, payload).get(timeout=10)
+        _backend_post(
+            f"/internal/distributions/{payload['distribution_id']}/result",
+            payload,
+        )
         return True
     except Exception as exc:
         print(
@@ -67,7 +78,7 @@ def _send_result(producer: KafkaProducer, payload: dict) -> bool:
         return False
 
 
-def task(producer: KafkaProducer, task: dict) -> bool:
+def task(task: dict) -> bool:
     distribution_id = task["distribution_id"]
     print(f"[distribution] Processing {distribution_id}", flush=True)
 
@@ -96,7 +107,7 @@ def task(producer: KafkaProducer, task: dict) -> bool:
             "model_version": f"{(datetime.now() + timedelta(hours=5)).strftime('%Y-%m-%d %H:%M:%S')} {MODEL_VERSION}",
         }
 
-    if _send_result(producer, payload):
+    if _send_result(payload):
         print(f"+ {distribution_id} {payload['status']}", flush=True)
         return True
     return False

@@ -1,10 +1,5 @@
 import math
-import time
 from typing import Any
-
-from fastapi import HTTPException
-from fastapi import status as http_status
-from sqlalchemy.orm import Session
 
 from app.core.database import SessionLocal
 from app.core.db import (
@@ -15,6 +10,9 @@ from app.core.db import (
     UserDB,
 )
 from app.services import kafka
+from fastapi import HTTPException
+from fastapi import status as http_status
+from sqlalchemy.orm import Session
 
 
 def _unique_ids(ids: list[int]) -> list[int]:
@@ -438,46 +436,3 @@ def apply_distribution_result(payload: dict) -> bool:
         return False
     finally:
         db.close()
-
-
-def results_consumer_loop() -> None:
-    """Фоновый поток: читает результаты из топика
-    distribution.results и записывает их в базу данных."""
-    while True:
-        consumer = None
-        try:
-            consumer = kafka.results_consumer(
-                kafka.settings.KAFKA_DIST_RESULTS_TOPIC,
-                kafka.settings.KAFKA_DIST_CONSUMER_GROUP,
-            )
-            for message in consumer:
-                payload = message.value
-                if apply_distribution_result(payload):
-                    print(
-                        f"[kafka] distribution result: "
-                        f"{payload.get('distribution_id')}",
-                        flush=True,
-                    )
-                    consumer.commit()
-                    continue
-                if (
-                    not isinstance(payload, dict)
-                    or payload.get("distribution_id") is None
-                ):
-                    print(
-                        "[kafka] distribution result: пропускаю сообщение "
-                        "без distribution_id",
-                        flush=True,
-                    )
-                    consumer.commit()
-                    continue
-                raise RuntimeError(
-                    f"[kafka] distribution result: не удалось обработать "
-                    f"{payload['distribution_id']}, оффсет не коммитим"
-                )
-        except Exception as exc:
-            print(f"[kafka] distribution consumer error: {exc}", flush=True)
-            time.sleep(5)
-        finally:
-            if consumer is not None:
-                consumer.close()

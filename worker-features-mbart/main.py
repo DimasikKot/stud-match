@@ -9,7 +9,7 @@ from app.llm import is_loaded, load_model, unload_model
 from app.task import task
 from fastapi import FastAPI
 
-from kafka import KafkaConsumer, KafkaProducer
+from kafka import KafkaConsumer
 
 
 def _security_protocol() -> str:
@@ -84,12 +84,8 @@ def health():
 
 
 def kafka_loop():
-    producer = KafkaProducer(
-        value_serializer=lambda value: json.dumps(value).encode(),
-        **_kafka_kwargs(),
-    )
     print(
-        f"[features-mbart] kafka {settings.KAFKA_TASKS_TOPIC} -> {settings.KAFKA_RESULTS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
+        f"[features-mbart] kafka {settings.KAFKA_TASKS_TOPIC} @ {settings.KAFKA_HOST}:{settings.KAFKA_PORT}",
         flush=True,
     )
     while True:
@@ -116,7 +112,7 @@ def kafka_loop():
                     )
                     consumer.commit()
                     continue
-                if not task(producer, value):
+                if not task(value):
                     raise RuntimeError(
                         f"[features-mbart] task {value.get('rustfs_object_id')}: "
                         f"результат не отправлен, оффсет не коммитим"

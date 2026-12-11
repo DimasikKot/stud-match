@@ -4,7 +4,7 @@ import threading
 
 from app.core.config import settings
 
-from kafka import KafkaConsumer, KafkaProducer
+from kafka import KafkaProducer
 
 
 def security_protocol() -> str:
@@ -70,14 +70,3 @@ def get_producer() -> KafkaProducer:
 
 def produce(topic: str, payload: dict) -> None:
     get_producer().send(topic, value=payload).get(timeout=10)
-
-
-def results_consumer(topic: str, group_id: str) -> KafkaConsumer:
-    return KafkaConsumer(
-        topic,
-        group_id=group_id,
-        auto_offset_reset="earliest",
-        enable_auto_commit=False,
-        value_deserializer=lambda raw: json.loads(raw.decode()),  # type: ignore
-        **connection_kwargs(),
-    )
