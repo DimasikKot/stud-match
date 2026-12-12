@@ -98,7 +98,9 @@ export default function Skills() {
             disabled={isSaving || isSyncing}
             className="w-fit"
           >
-            {isSyncing ? "Синхронизация..." : "Удалить несуществующие"}
+            {isSyncing
+              ? "Синхронизация навыков..."
+              : "Получить существующие навыки студентов"}
           </ButtonUI>
         </div>
 

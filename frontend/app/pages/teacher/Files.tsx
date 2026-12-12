@@ -11,6 +11,7 @@ import { IconUI } from "@/shared/components/UI/IconUI";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { uploadFiles } from "@/shared/api/file";
 import {
+  deleteMissingRustfsObjects,
   deleteRustfsObject,
   extractFeatures,
   fetchRustfsObjects,
@@ -51,6 +52,7 @@ export function Files() {
   const [selected, setSelected] = useState<File[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [isExtracting, setIsExtracting] = useState(false);
+  const [isCleaningMissing, setIsCleaningMissing] = useState(false);
   const [objectsModalStatus, setObjectsModalStatus] =
     useState<RustfsObjectStatusValue | null>(null);
   const [uploadProgress, setUploadProgress] = useState<Record<number, number>>(
@@ -114,6 +116,19 @@ export function Files() {
       loadKafkaTopics();
     } finally {
       setIsExtracting(false);
+    }
+  };
+
+  const handleDeleteMissing = async () => {
+    setIsCleaningMissing(true);
+    try {
+      const response = await deleteMissingRustfsObjects();
+      if (response) {
+        toast.success(response.detail);
+      }
+      loadRustfsObjects();
+    } finally {
+      setIsCleaningMissing(false);
     }
   };
 
@@ -181,6 +196,18 @@ export function Files() {
 
   return (
     <PageLayout title="Файлы студентов">
+      <div className="flex justify-end mb-4">
+        <ButtonUI
+          variant="secondary"
+          onClick={handleDeleteMissing}
+          disabled={isCleaningMissing}
+        >
+          {isCleaningMissing
+            ? "Проверка..."
+            : "Удалить несуществующие в RustFS файлы"}
+        </ButtonUI>
+      </div>
+
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
         {Object.values(RustfsObjectStatus).map((status) => {
           const response = rustfsObjects[status];
@@ -245,48 +272,39 @@ export function Files() {
             </div>
           );
         })}
-      </div>
 
-      <div className="mt-8">
-        <div className="grid grid-cols-2 gap-4 mb-4">
-          <TextUI variant="header">Очереди Kafka</TextUI>
-        </div>
+        {KAFKA_TOPICS.map((topic) => {
+          const response = kafkaTopics[topic.name];
+          const metrics = response?.metrics as
+            { message_count?: number; group_lag?: number } | undefined;
+          return (
+            <TooltipUI
+              key={topic.name}
+              content={
+                response
+                  ? (response as unknown as Record<string, unknown>)
+                  : undefined
+              }
+              isJSON
+              placement="bottom"
+              className="h-full"
+            >
+              <div className="bg-white border border-gray-300 p-4 h-full flex flex-col">
+                <TextUI variant="label">
+                  {topic.label} ({topic.name})
+                </TextUI>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-          {KAFKA_TOPICS.map((topic) => {
-            const response = kafkaTopics[topic.name];
-            const metrics = response?.metrics as
-              { message_count?: number; group_lag?: number } | undefined;
-            return (
-              <TooltipUI
-                key={topic.name}
-                content={
-                  response
-                    ? (response as unknown as Record<string, unknown>)
-                    : undefined
-                }
-                isJSON
-                placement="bottom"
-              >
-                <div className="bg-white border border-gray-300 p-4">
-                  <TextUI variant="label">
-                    {topic.label} ({topic.name})
-                  </TextUI>
+                <TextUI variant="desc">В очереди:</TextUI>
 
-                  <TextUI variant="desc">В очереди:</TextUI>
+                <TextUI variant="header">{metrics?.group_lag ?? "..."}</TextUI>
 
-                  <TextUI variant="header">
-                    {metrics?.group_lag ?? "..."}
-                  </TextUI>
-
-                  <TextUI variant="desc">
-                    Всего задач было: {metrics?.message_count ?? "..."}
-                  </TextUI>
-                </div>
-              </TooltipUI>
-            );
-          })}
-        </div>
+                <TextUI variant="desc">
+                  Всего задач было: {metrics?.message_count ?? "..."}
+                </TextUI>
+              </div>
+            </TooltipUI>
+          );
+        })}
       </div>
 
       <div className="bg-white border border-gray-300 p-6 mt-8">

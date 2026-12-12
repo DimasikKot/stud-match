@@ -130,6 +130,18 @@ def delete_rustfs_object(
 
 
 @router.post(
+    "/delete-missing",
+    response_model=MessageResponse,
+    dependencies=[Depends(require_admin)],
+)
+def delete_missing_rustfs_objects(db: Session = Depends(get_db)):
+    """Удаляет записи rustfs_objects, для которых объекта нет в RustFS."""
+    count = rustfs_object.delete_missing_objects(db)
+    detail = f"Удалено несуществующих объектов: {count}" if count else "Ошибок нет"
+    return MessageResponse(detail=detail, success=True)
+
+
+@router.post(
     "/extract-features",
     response_model=MessageResponse,
     dependencies=[Depends(require_admin)],

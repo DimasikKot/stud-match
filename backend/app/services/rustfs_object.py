@@ -88,6 +88,24 @@ def delete_rustfs_object(db: Session, rustfs_object_id: int) -> None:
     _delete_s3_object(object_key, bucket)
 
 
+def delete_missing_objects(db: Session) -> int:
+    """Удаляет записи rustfs_objects, для которых объекта нет в RustFS.
+
+    Связанные записи files удаляются каскадом. Возвращает количество
+    удалённых записей."""
+    from app.services.file import s3_object_exists
+
+    objects = db.query(RustfsObjectDB).all()
+    deleted = 0
+    for rustfs_object in objects:
+        if s3_object_exists(rustfs_object.object_key, rustfs_object.bucket):
+            continue
+        db.delete(rustfs_object)
+        deleted += 1
+    db.commit()
+    return deleted
+
+
 def queue_not_extracted_objects(
     db: Session, status: FileStatus = FileStatus.NOT_EXTRACTED
 ) -> int:

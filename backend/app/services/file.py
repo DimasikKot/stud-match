@@ -55,6 +55,37 @@ def _delete_s3_object(object_key: str, bucket: str | None = None) -> None:
         logger.exception("Не удалось удалить объект %s из RustFS", object_key)
 
 
+_MISSING_OBJECT_CODES = {
+    "NoSuchKey",
+    "NoSuchBucket",
+    "404",
+    "NotFound",
+    "NoSuchVersion",
+}
+
+
+def _is_missing_object_error(exc: ClientError) -> bool:
+    code = str(exc.response.get("Error", {}).get("Code", ""))
+    return code in _MISSING_OBJECT_CODES
+
+
+def s3_object_exists(object_key: str, bucket: str) -> bool:
+    """Проверяет, существует ли объект в RustFS/S3.
+
+    При сетевых и прочих неожиданных ошибках считается, что объект
+    существует, чтобы не удалить запись по ошибке."""
+    try:
+        s3_client.head_object(Bucket=bucket, Key=object_key)
+        return True
+    except ClientError as exc:
+        if _is_missing_object_error(exc):
+            return False
+        raise
+    except Exception:
+        logger.exception("Ошибка проверки объекта %s в RustFS", object_key)
+        return True
+
+
 def _get_rustfs_object(
     db: Session, object_key: str, bucket: str
 ) -> RustfsObjectDB | None:
@@ -354,8 +385,7 @@ def get_rustfs_object_file(rustfs_object: RustfsObjectDB) -> dict:
             Key=rustfs_object.object_key,
         )
     except ClientError as exc:
-        code = str(exc.response.get("Error", {}).get("Code", ""))
-        if code in ("NoSuchKey", "NoSuchBucket", "404", "NotFound"):
+        if _is_missing_object_error(exc):
             raise HTTPException(status_code=404, detail="Файл не найден в хранилище")
         raise HTTPException(status_code=502, detail=f"RustFS error: {exc}")
 

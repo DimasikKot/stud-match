@@ -75,6 +75,19 @@ export const deleteRustfsObject = async (
   }
 };
 
+export const deleteMissingRustfsObjects = async (): Promise<
+  MessageResponse | undefined
+> => {
+  try {
+    const { data } = await api.post<MessageResponse>(
+      `/rustfs-objects/delete-missing`,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+  }
+};
+
 export const extractFeatures = async (
   status: RustfsObjectStatusValue = RustfsObjectStatus.NotExtracted,
 ): Promise<MessageResponse | undefined> => {
