@@ -14,6 +14,7 @@ import { StatusUI } from "@/shared/components/UI/StatusUI";
 import { TooltipUI } from "@/shared/components/UI/TooltipUI";
 import userIcon from "@/shared/images/circle-user-regular-full.svg";
 import {
+  getComponentsAltClickPath,
   HEALTH_ITEMS,
   NAV_ITEMS,
   type HealthKey,
@@ -132,7 +133,16 @@ export function Sidebar({
           />
         </div>
 
-        <div className="mt-4 flex flex-col items-center gap-1.5">
+        <div
+          className="mt-4 flex flex-col items-center gap-1.5"
+          title={isAdmin ? "Alt + клик, чтобы открыть компоненты" : undefined}
+          onClick={(event) => {
+            const path = getComponentsAltClickPath(isAdmin, event.altKey);
+            if (path) {
+              navigate(path);
+            }
+          }}
+        >
           <IconSvgUI
             src={userIcon}
             className={`text-white ${collapsed ? "w-8 h-8" : "w-17 h-17"}`}
@@ -157,6 +167,25 @@ export function Sidebar({
               <NavLink
                 key={item.to}
                 to={item.to}
+                title={
+                  item.to === "/profile" && isAdmin
+                    ? "Alt + клик, чтобы открыть компоненты"
+                    : undefined
+                }
+                onClick={
+                  item.to === "/profile"
+                    ? (event) => {
+                        const path = getComponentsAltClickPath(
+                          isAdmin,
+                          event.altKey,
+                        );
+                        if (path) {
+                          event.preventDefault();
+                          navigate(path);
+                        }
+                      }
+                    : undefined
+                }
                 className={({ isActive }) =>
                   `relative flex h-12.5 w-full items-center text-sm font-medium
                   ${collapsed ? "justify-center px-0" : "gap-3 px-6"}

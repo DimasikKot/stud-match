@@ -4,15 +4,14 @@ export const NAV_ITEMS: {
   icon: string;
   adminOnly?: boolean;
 }[] = [
-  { to: "/projects", label: "Проекты", icon: "dashboard" }, // + создание и редактирование
-  { to: "/students", label: "Студенты", icon: "school" }, // + просмотр студентов
-  { to: "/teachers", label: "Преподаватели", icon: "group" }, // + создание и редактирование для админа
   {
     to: "/distributions",
     label: "Распределения",
     icon: "account_tree_outlined",
   }, // + создание и запуск
-  { to: "/profile", label: "Профиль", icon: "person" }, // редактирование профиля
+  { to: "/projects", label: "Проекты", icon: "dashboard" }, // + создание и редактирование
+  { to: "/teachers", label: "Преподаватели", icon: "group" }, // + создание и редактирование для админа
+  { to: "/students", label: "Студенты", icon: "school" }, // + просмотр студентов
   {
     to: "/files",
     label: "Файлы студентов",
@@ -21,12 +20,16 @@ export const NAV_ITEMS: {
   }, // + загрузка и удаление для админа
   {
     to: "/skills",
-    label: "Навыки в файлах",
+    label: "Навыки студентов",
     icon: "psychology",
     adminOnly: true,
   },
-  { to: "/components", label: "Компоненты", icon: "code", adminOnly: true },
+  { to: "/profile", label: "Профиль", icon: "person" }, // редактирование профиля
 ];
+
+export function getComponentsAltClickPath(isAdmin: boolean, altKey: boolean) {
+  return isAdmin && altKey ? "/components" : null;
+}
 
 export type HealthKey = "backend" | "postgres" | "redis" | "rustfs" | "kafka";
 
