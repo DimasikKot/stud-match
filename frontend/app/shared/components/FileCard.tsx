@@ -8,6 +8,11 @@ import type { FileResponse } from "@/shared/api/file";
 import { formatSize } from "../utils/size";
 import { fileTypeColor } from "../utils/fileTypeColor";
 
+type FileCardFile = Pick<
+  FileResponse,
+  "id" | "name" | "size" | "status" | "feature_set" | "model_version"
+>;
+
 export const FileCard = ({
   file,
   onClick,
@@ -15,19 +20,17 @@ export const FileCard = ({
   onDeleteClick = () => toast.error("Обработка удаления не настроена"),
   className: customClassName,
 }: {
-  file: FileResponse;
+  file: FileCardFile;
   onClick?: () => void;
   onDownloadClick?: React.MouseEventHandler<HTMLButtonElement>;
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }) => {
-  const featuresText = file.skills_vector
-    ? JSON.stringify(file.skills_vector)
-    : "";
+  const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
-        transition-all duration-200 cursor-pointer
+        transition-all duration-200 cursor-pointer border
         ${fileTypeColor(file.name)}
         ${customClassName}
       `;

@@ -7,7 +7,8 @@ export interface FileResponse {
   name: string;
   size: number;
   status: (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
-  skills_vector: Record<string, unknown>;
+  feature_set: Record<string, unknown> | null;
+  model_version: string | null;
   zip_id: number;
   student_fullname: string | null;
 }

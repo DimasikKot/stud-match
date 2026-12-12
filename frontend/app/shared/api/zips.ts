@@ -1,5 +1,6 @@
 import api, { errorValidate } from "@/shared/api/axios";
 import type { MessageResponse } from "@/shared/api/file";
+import { RustfsObjectStatus } from "@/shared/api/rustfsObjects";
 
 export const ZipStatus = {
   Pending: "pending",
@@ -20,7 +21,9 @@ export interface ZipFileResponse {
   id: number;
   name: string;
   size: number;
-  status: string;
+  status: (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
+  feature_set: Record<string, unknown> | null;
+  model_version: string | null;
   student_fullname: string | null;
 }
 

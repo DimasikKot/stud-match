@@ -39,6 +39,8 @@ class ZipFileResponse(BaseModel):
     name: str
     size: int
     status: str
+    feature_set: dict
+    model_version: str
     student_fullname: str | None = None
 
 
@@ -116,6 +118,8 @@ def get_zip(
                 name=file_db.name,
                 size=file_db.rustfs_object.size,
                 status=file_db.rustfs_object.status.value,
+                feature_set=file_db.rustfs_object.feature_set,
+                model_version=file_db.rustfs_object.model_version,
                 student_fullname=file_db.student_fullname,
             )
             for file_db in zip_record.files
