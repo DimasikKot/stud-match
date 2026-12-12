@@ -69,6 +69,19 @@ def test_file_db_other_student_fullnames_excludes_own_students():
     ]
 
 
+def test_file_db_other_student_fullnames_excludes_all_own_students():
+    first_student = SimpleNamespace(id=1, fullname="Иванов Иван")
+    second_student = SimpleNamespace(id=2, fullname="Петров Петр")
+    file_db = SimpleNamespace(
+        students=[first_student, second_student],
+        rustfs_object=SimpleNamespace(
+            student_fullnames=["Иванов Иван", "Петров Петр", "Сидоров Сидор"]
+        ),
+    )
+
+    assert FileDB.other_student_fullnames.fget(file_db) == ["Сидоров Сидор"]
+
+
 def test_file_db_other_student_fullnames_empty_without_others():
     own_student = SimpleNamespace(id=1, fullname="Иванов Иван")
     file_db = SimpleNamespace(

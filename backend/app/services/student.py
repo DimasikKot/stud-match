@@ -1,6 +1,6 @@
 from typing import Any, Literal
 
-from app.core.db import FileDB, FileStatus, StudentDB
+from app.core.db import FileDB, FileStatus, RustfsObjectDB, StudentDB
 from app.services.skill import (
     _normalized_skill_name,
     _skill_value,
@@ -10,8 +10,19 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 
 
-def fetch_student_db_by_id(db: Session, student_id: int):
-    return db.query(StudentDB).filter(StudentDB.id == student_id).first()
+def fetch_student_db_by_id(
+    db: Session, student_id: int, with_files: bool = False
+) -> StudentDB | None:
+    query = db.query(StudentDB).filter(StudentDB.id == student_id)
+    if with_files:
+        query = query.options(
+            selectinload(StudentDB.files).selectinload(FileDB.students),
+            selectinload(StudentDB.files)
+            .selectinload(FileDB.rustfs_object)
+            .selectinload(RustfsObjectDB.files)
+            .selectinload(FileDB.students),
+        )
+    return query.first()
 
 
 def create_student_in_db(
@@ -141,7 +152,7 @@ def fetch_all_students(
 
     if sort == "fullname_asc":
         student_db = student_db.order_by(StudentDB.fullname.asc())
-    elif sort == "fullname_desc":
+    else:
         student_db = student_db.order_by(StudentDB.fullname.desc())
 
     return list(reversed(student_db.all()))

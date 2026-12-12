@@ -136,8 +136,9 @@ export const StudentDetailsModal = ({
                                 name: file.name,
                                 size: file.size,
                                 status: file.status,
-                                student_fullname: student.fullname,
                                 feature_set: file.feature_set,
+                                other_student_fullnames:
+                                  file.other_student_fullnames,
                               }}
                               onClick={() =>
                                 window.open(fileViewUrl(file.id), "_blank")

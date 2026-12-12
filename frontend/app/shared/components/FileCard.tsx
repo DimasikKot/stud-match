@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
-import { TooltipUI } from "./UI/TooltipUI";
+// import { TooltipUI } from "./UI/TooltipUI";
 import type { FileResponse } from "@/shared/api/file";
 import { formatSize } from "../utils/size";
 import { fileTypeColor } from "../utils/fileTypeColor";
@@ -12,7 +12,6 @@ type FileCardFile = Pick<
   FileResponse,
   "id" | "name" | "size" | "status" | "feature_set"
 > & {
-  student_fullname?: string | null;
   other_student_fullnames?: string[];
 };
 
@@ -29,11 +28,8 @@ export const FileCard = ({
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }) => {
-  const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
-  const studentNames = [
-    file.student_fullname,
-    ...(file.other_student_fullnames ?? []),
-  ].filter((name): name is string => Boolean(name));
+  // const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
+  const studentNames = (file.other_student_fullnames ?? []).filter(Boolean);
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
@@ -104,17 +100,17 @@ export const FileCard = ({
           title={studentNames.join(", ")}
           className="line-clamp-2"
         >
-          Студенты: {studentNames.join(", ")}
+          Другие студенты: {studentNames.join(", ")}
         </TextUI>
       )}
 
-      {featuresText && featuresText !== "{}" && (
+      {/* {featuresText && featuresText !== "{}" && (
         <TooltipUI content={featuresText} placement="bottom" isJSON>
           <TextUI variant="desc" className="line-clamp-2 break-all">
             {featuresText}
           </TextUI>
         </TooltipUI>
-      )}
+      )} */}
     </div>
   );
 };

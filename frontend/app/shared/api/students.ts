@@ -18,6 +18,7 @@ export interface StudentFileResponse {
   status: RustfsObjectStatusValue;
   zip_id: number;
   feature_set: Record<string, unknown>;
+  other_student_fullnames: string[];
 }
 
 export interface StudentDetailResponse {

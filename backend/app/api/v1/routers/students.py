@@ -113,6 +113,7 @@ class StudentFileResponse(BaseModel):
     status: str
     zip_id: int
     feature_set: dict[str, Any]
+    other_student_fullnames: list[str] = []
 
 
 class GetStudentResponse(BaseModel):
@@ -134,7 +135,7 @@ async def get_student(
     student_id: int,
     db: Session = Depends(get_db),
 ):
-    student_db = fetch_student_db_by_id(db=db, student_id=student_id)
+    student_db = fetch_student_db_by_id(db=db, student_id=student_id, with_files=True)
     if student_db is None:
         raise HTTPException(status_code=404, detail="студент не найден")
     files = [
@@ -145,6 +146,7 @@ async def get_student(
             status=file_db.rustfs_object.status.value,
             zip_id=file_db.zip_id,
             feature_set=file_db.rustfs_object.feature_set,
+            other_student_fullnames=file_db.other_student_fullnames,
         )
         for file_db in student_db.files
     ]
