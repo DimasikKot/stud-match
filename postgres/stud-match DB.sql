@@ -14,8 +14,7 @@ CREATE TYPE "file_status" AS ENUM (
   'extracted',
   'failed',
   'skipped',
-  'applied',
-  'deleted_from_rustfs'
+  'applied'
 );
 
 CREATE TYPE "distribution_status" AS ENUM (

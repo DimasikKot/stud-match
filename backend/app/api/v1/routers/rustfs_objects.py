@@ -115,6 +115,20 @@ class MessageResponse(BaseModel):
     success: bool
 
 
+@router.delete(
+    "/{rustfs_object_id}",
+    response_model=MessageResponse,
+    dependencies=[Depends(require_admin)],
+)
+def delete_rustfs_object(
+    rustfs_object_id: int,
+    db: Session = Depends(get_db),
+):
+    """Удаляет объект из RustFS вместе со всеми связанными файлами."""
+    rustfs_object.delete_rustfs_object(db, rustfs_object_id)
+    return MessageResponse(detail="Объект успешно удалён", success=True)
+
+
 @router.post(
     "/extract-features",
     response_model=MessageResponse,

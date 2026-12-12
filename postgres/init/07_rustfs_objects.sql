@@ -8,8 +8,7 @@ CREATE TYPE file_status AS ENUM (
   'extracted',
   'failed',
   'skipped',
-  'applied',
-  'deleted_from_rustfs'
+  'applied'
 );
 
 CREATE TABLE

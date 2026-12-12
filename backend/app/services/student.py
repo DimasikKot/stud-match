@@ -68,7 +68,6 @@ def update_student_by_id(
 _PROFILE_FILE_STATUSES = {
     FileStatus.EXTRACTED,
     FileStatus.APPLIED,
-    FileStatus.DELETED_FROM_RUSTFS,
 }
 
 

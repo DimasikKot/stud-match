@@ -36,7 +36,6 @@ class FileStatus(str, enum.Enum):
     FAILED = "failed"
     SKIPPED = "skipped"
     APPLIED = "applied"
-    DELETED_FROM_RUSTFS = "deleted_from_rustfs"
 
 
 class DistributionStatus(str, enum.Enum):

@@ -13,10 +13,12 @@ import { IconUI } from "@/shared/components/UI/IconUI";
 export const RustfsObjectsModal = ({
   status,
   response,
+  onDelete,
   onClose,
 }: {
   status: RustfsObjectStatusValue;
   response: RustfsObjectsResponse | undefined;
+  onDelete: (object: RustfsObjectResponse) => void;
   onClose: () => void;
 }) => {
   const objects: RustfsObjectResponse[] = response?.data ?? [];
@@ -63,6 +65,7 @@ export const RustfsObjectsModal = ({
                     onDownloadClick={() =>
                       window.open(rustfsObjectDownloadUrl(object.id), "_blank")
                     }
+                    onDeleteClick={() => onDelete(object)}
                   />
                 </div>
               ))}

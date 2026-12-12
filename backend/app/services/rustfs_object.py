@@ -73,6 +73,21 @@ def fetch_rustfs_object_by_id(db: Session, rustfs_object_id: int) -> RustfsObjec
     return rustfs_object
 
 
+def delete_rustfs_object(db: Session, rustfs_object_id: int) -> None:
+    """Удаляет запись rustfs_objects вместе со связанными файлами
+    и сам объект из S3."""
+    from app.services.file import _delete_s3_object
+
+    rustfs_object = fetch_rustfs_object_by_id(db, rustfs_object_id)
+    object_key = rustfs_object.object_key
+    bucket = rustfs_object.bucket
+
+    db.delete(rustfs_object)
+    db.commit()
+
+    _delete_s3_object(object_key, bucket)
+
+
 def queue_not_extracted_objects(
     db: Session, status: FileStatus = FileStatus.NOT_EXTRACTED
 ) -> int:

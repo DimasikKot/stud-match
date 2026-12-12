@@ -11,9 +11,11 @@ import { IconUI } from "@/shared/components/UI/IconUI";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { uploadFiles } from "@/shared/api/file";
 import {
+  deleteRustfsObject,
   extractFeatures,
   fetchRustfsObjects,
   RustfsObjectStatus,
+  type RustfsObjectResponse,
   type RustfsObjectStatusValue,
   type RustfsObjectsResponse,
   STATUS_LABELS,
@@ -156,6 +158,16 @@ export function Files() {
     }
   };
 
+  const handleDeleteRustfsObject = async (object: RustfsObjectResponse) => {
+    try {
+      await deleteRustfsObject(object.id);
+      toast.success(`Объект "${object.filename}" удалён`);
+      loadRustfsObjects();
+    } catch {
+      toast.error("Не удалось удалить объект");
+    }
+  };
+
   const handleDeleteZip = async (zip: ZipResponse) => {
     try {
       setZips((prev) => prev.filter((z) => z.id !== zip.id));
@@ -169,7 +181,7 @@ export function Files() {
 
   return (
     <PageLayout title="Файлы студентов">
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 mb-8">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
         {Object.values(RustfsObjectStatus).map((status) => {
           const response = rustfsObjects[status];
           return (
@@ -392,6 +404,7 @@ export function Files() {
         <RustfsObjectsModal
           status={objectsModalStatus}
           response={rustfsObjects[objectsModalStatus]}
+          onDelete={handleDeleteRustfsObject}
           onClose={() => setObjectsModalStatus(null)}
         />
       )}

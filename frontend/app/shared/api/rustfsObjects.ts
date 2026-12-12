@@ -6,7 +6,6 @@ export const RustfsObjectStatus = {
   Failed: "failed",
   Queued: "queued",
   Extracting: "extracting",
-  DeletedFromRustfs: "deleted_from_rustfs",
   Skipped: "skipped",
   Extracted: "extracted",
 } as const;
@@ -16,7 +15,6 @@ export const STATUS_LABELS: Record<RustfsObjectStatusValue, string> = {
   [RustfsObjectStatus.Failed]: "Ошибки",
   [RustfsObjectStatus.Queued]: "В очереди",
   [RustfsObjectStatus.Extracting]: "Извлечение",
-  [RustfsObjectStatus.DeletedFromRustfs]: "Удалено из RustFS",
   [RustfsObjectStatus.Skipped]: "Пропущено",
   [RustfsObjectStatus.Extracted]: "Извлечено",
 };
@@ -57,6 +55,19 @@ export const fetchRustfsObjects = async (
   try {
     const { data } = await api.get<RustfsObjectsResponse>(
       `/rustfs-objects/?status=${status}`,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+  }
+};
+
+export const deleteRustfsObject = async (
+  rustfsObjectId: number,
+): Promise<MessageResponse | undefined> => {
+  try {
+    const { data } = await api.delete<MessageResponse>(
+      `/rustfs-objects/${rustfsObjectId}`,
     );
     return data;
   } catch (error) {

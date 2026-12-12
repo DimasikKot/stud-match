@@ -20,7 +20,6 @@ Enum file_status {
   failed                // ошибка извлечения
   skipped               // пропущен (не подходит по критериям)
   applied               // учтён при формировании профиля студента (для пропуске при создании профиля)
-  deleted_from_rustfs   // удалён из RustFS
 }
 
 Enum distribution_status {
