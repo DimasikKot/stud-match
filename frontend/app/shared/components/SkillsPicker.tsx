@@ -21,7 +21,6 @@ export const SkillsPicker = ({
 }) => {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
-  const [levelDrafts, setLevelDrafts] = useState<Record<string, string>>({});
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const suggestions = useMemo(() => {
@@ -42,22 +41,14 @@ export const SkillsPicker = ({
     setIsOpen(false);
   };
 
-  const setLevel = (name: string, raw: string) => {
-    setLevelDrafts((prev) => ({ ...prev, [name]: raw }));
-    const parsed = Number.parseFloat(raw.replace(",", "."));
-    if (Number.isNaN(parsed)) return;
-    onChange({ ...value, [name]: clampLevel(parsed) });
+  const setLevel = (name: string, position: number) => {
+    onChange({ ...value, [name]: clampLevel(position / 100) });
   };
 
   const removeSkill = (name: string) => {
     const next = { ...value };
     delete next[name];
     onChange(next);
-    setLevelDrafts((prev) => {
-      const drafts = { ...prev };
-      delete drafts[name];
-      return drafts;
-    });
   };
 
   return (
@@ -110,24 +101,25 @@ export const SkillsPicker = ({
             <div
               key={name}
               className="flex items-center gap-2 border border-gray-300 px-2 py-1"
-              onBlur={() =>
-                setLevelDrafts((prev) => {
-                  if (!(name in prev)) return prev;
-                  const drafts = { ...prev };
-                  delete drafts[name];
-                  return drafts;
-                })
-              }
             >
               <TextUI variant="label" className="flex-1">
                 {name}
               </TextUI>
-              <InputUI
-                value={levelDrafts[name] ?? String(level)}
-                onChange={(event) => setLevel(name, event.target.value)}
-                placeholder="0.00 - 1.00"
-                className="w-24 px-2 py-0.5 text-sm"
+              <input
+                type="range"
+                min={1}
+                max={100}
+                step={1}
+                value={Math.round(clampLevel(level) * 100)}
+                onChange={(event) =>
+                  setLevel(name, Number.parseInt(event.target.value, 10))
+                }
+                className="w-48 cursor-pointer accent-blue-500"
+                aria-label={`Уровень навыка ${name}`}
               />
+              <TextUI variant="normal" className="w-12 text-right">
+                {clampLevel(level).toFixed(2)}
+              </TextUI>
               <IconUI
                 name="close"
                 size="16px"

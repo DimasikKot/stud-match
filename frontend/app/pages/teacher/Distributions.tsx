@@ -179,6 +179,16 @@ export default function Distributions() {
     };
   }, []);
 
+  useEffect(() => {
+    const interval = setInterval(() => {
+      fetchDistributions()
+        .then((response) => setDistributions(response.data))
+        .catch(() => {});
+    }, 10000);
+
+    return () => clearInterval(interval);
+  }, []);
+
   const hasEmptySkills = (skillsSet?: Record<string, unknown>) =>
     !skillsSet || Object.keys(skillsSet).length === 0;
 
@@ -262,17 +272,11 @@ export default function Distributions() {
   };
 
   const toggleOption = (key: SelectionKey, option: SelectionOption) => {
-    if (option.hasEmptyProfile && !form[key].includes(option.id)) {
-      toast.error("Цифровой профиль пуст");
-      return;
-    }
     toggleId(key, option.id);
   };
 
   const selectableIds = (options: SelectionOption[]) =>
-    options
-      .filter((option) => !option.hasEmptyProfile && !option.isMissing)
-      .map((o) => o.id);
+    options.filter((option) => !option.isMissing).map((o) => o.id);
 
   const toggleUnboundProject = (id: number) => {
     setForm((prev) => ({
