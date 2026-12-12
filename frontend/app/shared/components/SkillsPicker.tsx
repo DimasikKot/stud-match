@@ -1,6 +1,6 @@
 import { useMemo, useRef, useState } from "react";
 
-import type { SkillResponse } from "@/shared/api/skills";
+import { fetchSkills, type SkillResponse } from "@/shared/api/skills";
 import { IconUI } from "@/shared/components/UI/IconUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
@@ -9,19 +9,32 @@ const clampLevel = (level: number): number =>
   Math.min(1, Math.max(0, Math.round(level * 100) / 100));
 
 export const SkillsPicker = ({
-  skills,
   value,
   onChange,
   placeholder = "Начните вводить название навыка",
 }: {
-  skills: SkillResponse[];
   value: Record<string, number>;
   onChange: (levels: Record<string, number>) => void;
   placeholder?: string;
 }) => {
   const [query, setQuery] = useState("");
   const [isOpen, setIsOpen] = useState(false);
+  const [skills, setSkills] = useState<SkillResponse[]>([]);
+  const [isSkillsLoading, setIsSkillsLoading] = useState(false);
+  const [dropUp, setDropUp] = useState(false);
+  const skillsRequestedRef = useRef(false);
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const wrapperRef = useRef<HTMLDivElement>(null);
+
+  const ensureSkills = () => {
+    if (skillsRequestedRef.current) return;
+    skillsRequestedRef.current = true;
+    setIsSkillsLoading(true);
+    fetchSkills()
+      .then((response) => setSkills(response.data))
+      .catch(() => setSkills([]))
+      .finally(() => setIsSkillsLoading(false));
+  };
 
   const suggestions = useMemo(() => {
     const normalized = query.trim().toLowerCase();
@@ -51,10 +64,21 @@ export const SkillsPicker = ({
     onChange(next);
   };
 
+  const openPicker = () => {
+    const rect = wrapperRef.current?.getBoundingClientRect();
+    if (rect) {
+      setDropUp(window.innerHeight - rect.bottom < 260);
+    }
+    setIsOpen(true);
+  };
+
   return (
-    <div className="relative">
+    <div className="relative" ref={wrapperRef}>
       <div
-        onFocus={() => setIsOpen(true)}
+        onFocus={() => {
+          ensureSkills();
+          openPicker();
+        }}
         onBlur={() => {
           blurTimeout.current = setTimeout(() => setIsOpen(false), 150);
         }}
@@ -62,8 +86,9 @@ export const SkillsPicker = ({
         <InputUI
           value={query}
           onChange={(event) => {
+            ensureSkills();
             setQuery(event.target.value);
-            setIsOpen(true);
+            openPicker();
           }}
           placeholder={placeholder}
           onEnter={() => {
@@ -74,8 +99,18 @@ export const SkillsPicker = ({
         />
       </div>
 
-      {isOpen && suggestions.length > 0 && (
-        <div className="absolute z-20 mt-1 w-full border border-gray-300 bg-white shadow-lg max-h-48 overflow-y-auto">
+      {isOpen && (suggestions.length > 0 || isSkillsLoading) && (
+        <div
+          className={`absolute z-20 w-full border border-gray-300 bg-white shadow-lg
+            max-h-48 overflow-y-auto ${dropUp ? "bottom-full mb-1" : "top-full mt-1"}`}
+        >
+          {isSkillsLoading && suggestions.length === 0 && (
+            <div className="px-3 py-1.5">
+              <TextUI variant="desc" span>
+                Загрузка навыков...
+              </TextUI>
+            </div>
+          )}
           {suggestions.map((skill) => (
             <button
               key={skill.id}

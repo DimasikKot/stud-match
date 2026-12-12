@@ -1,5 +1,4 @@
-import type { UserResponse } from "@/shared/api/users";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
+import type { UserListItemResponse } from "@/shared/api/users";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
 import { TextUI } from "./UI/TextUI";
@@ -18,13 +17,13 @@ export const TeacherCard = ({
   onEdit,
   onDelete,
 }: {
-  user: UserResponse;
+  user: UserListItemResponse;
   isAdmin: boolean;
   isFirstAdmin: boolean;
   isSaving: boolean;
   onClick: () => void;
-  onEdit: (user: UserResponse) => void;
-  onDelete: (user: UserResponse) => void;
+  onEdit: (user: UserListItemResponse) => void;
+  onDelete: (user: UserListItemResponse) => void;
 }) => {
   return (
     <div
@@ -42,13 +41,6 @@ export const TeacherCard = ({
 
       <TextUI variant="desc" className="mt-1">
         {ROLE_LABELS[user.role] ?? user.role}
-      </TextUI>
-
-      <TextUI variant="desc" className="mt-1 line-clamp-2">
-        Навыки:{" "}
-        {Object.entries(skillsSetToLevels(user.skills_set))
-          .map(([name, level]) => `${name} (${level})`)
-          .join(", ") || "не указаны"}
       </TextUI>
 
       <div className="flex justify-between gap-2 mt-2">

@@ -4,14 +4,12 @@ import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
 import { TooltipUI } from "./UI/TooltipUI";
-import type { FileResponse } from "@/shared/api/file";
+import { fetchFileFeatures, type FileResponse } from "@/shared/api/file";
 import { formatSize } from "../utils/size";
 import { fileTypeColor } from "../utils/fileTypeColor";
+import { isViewableFile } from "../utils/isViewableFile";
 
-type FileCardFile = Pick<
-  FileResponse,
-  "id" | "name" | "size" | "status" | "feature_set"
-> & {
+type FileCardFile = Pick<FileResponse, "id" | "name" | "size" | "status"> & {
   other_student_fullnames?: string[];
 };
 
@@ -28,18 +26,19 @@ export const FileCard = ({
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }) => {
-  const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
   const studentNames = (file.other_student_fullnames ?? []).filter(Boolean);
+  const canView = isViewableFile(file.name);
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
-        transition-all duration-200 cursor-pointer border
+        transition-all duration-200 border
+        ${canView ? "cursor-pointer" : "cursor-default"}
         ${fileTypeColor(file.name)}
         ${customClassName}
       `;
 
   return (
-    <div onClick={onClick} className={className}>
+    <div onClick={canView ? onClick : undefined} className={className}>
       <div className="flex-1 h-full">
         <div className="flex flex-row justify-between gap-4">
           <div className="flex flex-1 min-w-0 max-h-12 flex-row items-center gap-2">
@@ -104,13 +103,24 @@ export const FileCard = ({
         </TextUI>
       )}
 
-      {featuresText && featuresText !== "{}" && (
-        <TooltipUI content={featuresText} placement="bottom" isJSON>
-          <TextUI variant="desc" className="line-clamp-2 break-all">
-            {featuresText}
+      <TooltipUI
+        loader={async () => {
+          const features = await fetchFileFeatures(file.id);
+          return features.feature_set &&
+            Object.keys(features.feature_set).length > 0
+            ? features.feature_set
+            : null;
+        }}
+        placement="bottom"
+        isJSON
+      >
+        <div className="flex items-center gap-1 text-gray-500">
+          <IconUI size="16px" name="analytics" />
+          <TextUI variant="desc">
+            {file.status === "extracted" ? "Признаки" : "Информация"}
           </TextUI>
-        </TooltipUI>
-      )}
+        </div>
+      </TooltipUI>
     </div>
   );
 };

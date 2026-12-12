@@ -1,5 +1,5 @@
 import type {
-  DistributionResponse,
+  DistributionListItem,
   DistributionStatusValue,
 } from "@/shared/api/distributions";
 import { ButtonUI } from "./UI/ButtonUI";
@@ -22,24 +22,6 @@ const STATUS_CLASSES: Record<DistributionStatusValue, string> = {
   failed: "text-red-600",
 };
 
-function hasResult(result: DistributionResponse["result_set"]): boolean {
-  if (Array.isArray(result)) {
-    return result.length > 0;
-  }
-  return Object.keys(result).length > 0;
-}
-
-function formatResult(result: DistributionResponse["result_set"]): string {
-  if (Array.isArray(result)) {
-    const projects = result.reduce<number>((sum, item) => {
-      const nested = (item as { projects?: unknown[] }).projects;
-      return sum + (Array.isArray(nested) ? nested.length : 0);
-    }, 0);
-    return `Проектов в результате: ${projects}`;
-  }
-  return `Записей: ${Object.keys(result).length}`;
-}
-
 export const DistributionCard = ({
   distribution,
   isRunning,
@@ -48,12 +30,12 @@ export const DistributionCard = ({
   onDelete,
   onRun,
 }: {
-  distribution: DistributionResponse;
+  distribution: DistributionListItem;
   isRunning: boolean;
-  onEdit: (distribution: DistributionResponse) => void;
-  onView: (distribution: DistributionResponse) => void;
-  onDelete: (distribution: DistributionResponse) => void;
-  onRun: (distribution: DistributionResponse) => void;
+  onEdit: (distribution: DistributionListItem) => void;
+  onView: (distribution: DistributionListItem) => void;
+  onDelete: (distribution: DistributionListItem) => void;
+  onRun: (distribution: DistributionListItem) => void;
 }) => {
   return (
     <div
@@ -71,21 +53,15 @@ export const DistributionCard = ({
       </div>
 
       <TextUI variant="desc" className="mt-2">
-        Студентов: {distribution.selected_student_ids.length}, проектов:{" "}
-        {distribution.selected_project_ids.length}, преподавателей:{" "}
-        {distribution.selected_teacher_ids.length}
+        Студентов: {distribution.student_count}, проектов:{" "}
+        {distribution.project_count}, преподавателей:{" "}
+        {distribution.teacher_count}
       </TextUI>
 
       <TextUI variant="desc" className="mt-1">
         Обновлено:{" "}
         {new Date(distribution.updated_at).toLocaleDateString("ru-RU")}
       </TextUI>
-
-      {hasResult(distribution.result_set) && (
-        <TextUI variant="desc" className="mt-2 line-clamp-3">
-          Результат: {formatResult(distribution.result_set)}
-        </TextUI>
-      )}
 
       <div className="flex flex-wrap gap-1 mt-3">
         <div className="flex justify-between gap-2 w-full">

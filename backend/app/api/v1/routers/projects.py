@@ -86,8 +86,8 @@ class GetListProjectResponse(BaseModel):
     id: int
     name: str
     description: str
-    skills_set: dict[str, Any]
     updated_at: datetime
+    has_empty_profile: bool = False
 
 
 class GetListProjectsResponse(BaseModel):
@@ -111,7 +111,16 @@ async def get_list_projects(
         user_id=user.id, db=db, sort=sort, search=search
     )
     return GetListProjectsResponse(
-        data=[GetListProjectResponse.model_validate(project) for project in projects]
+        data=[
+            GetListProjectResponse(
+                id=project.id,
+                name=project.name,
+                description=project.description,
+                updated_at=project.updated_at,
+                has_empty_profile=not project.skills_set,
+            )
+            for project in projects
+        ]
     )
 
 

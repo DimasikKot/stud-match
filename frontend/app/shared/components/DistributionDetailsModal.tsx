@@ -343,6 +343,7 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
     <div className="border border-gray-300">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-300 bg-gray-50 px-3 py-2">
         <TextUI variant="normal">{projectLabel(project)}</TextUI>
+
         <TextUI variant="desc">
           Навыков:{" "}
           {
@@ -359,6 +360,7 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
           <TextUI variant="label" span>
             Навыки проекта:
           </TextUI>
+
           {requiredSkills.map(({ skill, value }) => (
             <span
               key={skill}
@@ -369,7 +371,7 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
                   : "border border-red-200 bg-red-50 px-1 py-0.5 text-xs text-red-900"
               }
             >
-              {truncateSkillName(skill)}: {formatSkillValue(value)}
+              {skill}: {formatSkillValue(value)}
             </span>
           ))}
         </div>
@@ -666,10 +668,11 @@ export const DistributionDetailsModal = ({
                 >
                   {STATUS_LABELS[distribution.status]}
                 </TextUI>
+
                 <TextUI variant="desc">
-                  ID: {distribution.id} · Версия модели:{" "}
-                  {distribution.model_version}
+                  Версия модели: {distribution.model_version}
                 </TextUI>
+
                 <TextUI variant="desc">
                   Обновлено:{" "}
                   {new Date(distribution.updated_at).toLocaleString("ru-RU")}
@@ -704,16 +707,19 @@ export const DistributionDetailsModal = ({
                     Студентов всего: {result.studentsTotal}
                   </TextUI>
                 )}
+
                 {result.studentsAssigned !== null && (
                   <TextUI variant="desc">
                     Распределено: {result.studentsAssigned}
                   </TextUI>
                 )}
+
                 {result.maxError !== null && (
                   <TextUI variant="desc">
                     Максимальная ошибка: {result.maxError}
                   </TextUI>
                 )}
+
                 <TextUI variant="desc">
                   Проектов в результате:{" "}
                   {result.teachers.reduce(

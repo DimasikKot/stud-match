@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-import { fetchSkills, type SkillResponse } from "@/shared/api/skills";
 import {
   createProject,
   deleteProject,
@@ -22,7 +21,6 @@ import { TextUI } from "@/shared/components/UI/TextUI";
 
 export function Projects() {
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
-  const [skills, setSkills] = useState<SkillResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
 
@@ -38,14 +36,10 @@ export function Projects() {
   const [hasViewError, setHasViewError] = useState(false);
 
   useEffect(() => {
-    Promise.all([
-      fetchProjects()
-        .then((response) => setProjects(response.data))
-        .catch(() => setHasError(true)),
-      fetchSkills()
-        .then((response) => setSkills(response.data))
-        .catch(() => setSkills([])),
-    ]).finally(() => setIsLoading(false));
+    fetchProjects()
+      .then((response) => setProjects(response.data))
+      .catch(() => setHasError(true))
+      .finally(() => setIsLoading(false));
   }, []);
 
   const reloadProjects = () =>
@@ -128,12 +122,11 @@ export function Projects() {
         <ModalUI
           title={editingProject ? "Редактирование проекта" : "Новый проект"}
           onClose={closeForm}
-          className="max-w-2xl"
+          className="max-w-2xl h-[85vh]"
         >
           <ProjectFormCard
             key={editingProject?.id ?? "new"}
             project={editingProject}
-            skills={skills}
             isSaving={isSaving}
             onSave={handleSave}
             onCancel={closeForm}

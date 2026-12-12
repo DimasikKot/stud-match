@@ -15,10 +15,6 @@ import { StudentDetailsModal } from "@/shared/components/StudentDetailsModal";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
-function hasEmptyProfile(skillsSet?: Record<string, unknown>) {
-  return !skillsSet || Object.keys(skillsSet).length === 0;
-}
-
 export default function Students() {
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -76,8 +72,7 @@ export default function Students() {
     <PageLayout title="Студенты">
       <div className="mb-4 grid grid-cols-1 lg:grid-cols-2 gap-4">
         <TextUI variant="header">
-          Студенты (
-          {students.filter((s) => !hasEmptyProfile(s.skills_set)).length}/
+          Студенты ({students.filter((s) => !s.has_empty_profile).length}/
           {students.length})
         </TextUI>
 
@@ -109,8 +104,7 @@ export default function Students() {
           {[...students]
             .sort(
               (a, b) =>
-                Number(hasEmptyProfile(a.skills_set)) -
-                Number(hasEmptyProfile(b.skills_set)),
+                Number(a.has_empty_profile) - Number(b.has_empty_profile),
             )
             .map((student) => (
               <StudentCard

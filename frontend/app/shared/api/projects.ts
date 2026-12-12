@@ -4,14 +4,18 @@ export interface ProjectResponse {
   id: number;
   name: string;
   description: string;
-  skills_set: Record<string, unknown>;
   updated_at: string;
+  has_empty_profile: boolean;
 }
 
-export interface ProjectDetailResponse extends ProjectResponse {
+export interface ProjectDetailResponse {
+  id: number;
+  name: string;
+  description: string;
   constraints_set: Record<string, unknown>;
   skills_set: Record<string, unknown>;
   model_version: string;
+  updated_at: string;
 }
 
 export interface ProjectListResponse {

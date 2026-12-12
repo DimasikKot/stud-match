@@ -4,7 +4,7 @@ import type { RustfsObjectStatusValue } from "@/shared/api/rustfsObjects";
 export interface StudentResponse {
   id: number;
   fullname: string;
-  skills_set: Record<string, unknown>;
+  has_empty_profile: boolean;
 }
 
 export interface StudentListResponse {
@@ -17,7 +17,6 @@ export interface StudentFileResponse {
   size: number;
   status: RustfsObjectStatusValue;
   zip_id: number;
-  feature_set: Record<string, unknown>;
   other_student_fullnames: string[];
 }
 

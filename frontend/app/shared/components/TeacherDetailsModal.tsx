@@ -1,5 +1,5 @@
 import type { UserResponse } from "@/shared/api/users";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
+import { SkillsChips } from "@/shared/components/SkillsChips";
 import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
@@ -10,13 +10,15 @@ const ROLE_LABELS: Record<string, string> = {
 
 export const TeacherDetailsModal = ({
   user,
+  isLoading,
+  hasError,
   onClose,
 }: {
   user: UserResponse | null;
+  isLoading: boolean;
+  hasError: boolean;
   onClose: () => void;
 }) => {
-  const skills = user ? Object.entries(skillsSetToLevels(user.skills_set)) : [];
-
   return (
     <ModalUI
       title={user ? user.fullname : "Пользователь"}
@@ -24,7 +26,13 @@ export const TeacherDetailsModal = ({
       onClose={onClose}
       className="max-w-2xl"
     >
-      {user ? (
+      {isLoading ? (
+        <TextUI variant="desc">Загрузка...</TextUI>
+      ) : hasError ? (
+        <TextUI variant="error">
+          Не удалось загрузить данные пользователя
+        </TextUI>
+      ) : user ? (
         <div className="flex flex-col gap-4">
           <div>
             <TextUI variant="label">Почта</TextUI>
@@ -49,10 +57,9 @@ export const TeacherDetailsModal = ({
 
           <div>
             <TextUI variant="label">Навыки</TextUI>
-            <TextUI variant="desc" className="mt-1">
-              {skills.map(([name, level]) => `${name} (${level})`).join(", ") ||
-                "Не указаны"}
-            </TextUI>
+            <div className="mt-1">
+              <SkillsChips skillsSet={user.skills_set} />
+            </div>
           </div>
         </div>
       ) : null}

@@ -7,7 +7,7 @@ from app.services.skill import (
     register_skills,
 )
 from fastapi import HTTPException
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 
 
 def fetch_student_db_by_id(
@@ -16,11 +16,15 @@ def fetch_student_db_by_id(
     query = db.query(StudentDB).filter(StudentDB.id == student_id)
     if with_files:
         query = query.options(
-            selectinload(StudentDB.files).selectinload(FileDB.students),
+            selectinload(StudentDB.files)
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
             selectinload(StudentDB.files)
             .selectinload(FileDB.rustfs_object)
+            .defer(RustfsObjectDB.feature_set)
             .selectinload(RustfsObjectDB.files)
-            .selectinload(FileDB.students),
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
         )
     return query.first()
 
@@ -120,7 +124,10 @@ def _student_skills(student_db: StudentDB) -> dict[str, float]:
 def create_student_profiles_in_db(db: Session) -> None:
     students = (
         db.query(StudentDB)
-        .options(selectinload(StudentDB.files).selectinload(FileDB.rustfs_object))
+        .options(
+            load_only(StudentDB.id, StudentDB.skills_set),
+            selectinload(StudentDB.files).selectinload(FileDB.rustfs_object),
+        )
         .all()
     )
 
@@ -144,7 +151,9 @@ def fetch_all_students(
 ) -> list[StudentDB]:
     """Получение списка студентов"""
 
-    student_db = db.query(StudentDB)
+    student_db = db.query(StudentDB).options(
+        load_only(StudentDB.id, StudentDB.fullname, StudentDB.skills_set)
+    )
 
     if search is not None:
         student_db = student_db.filter(StudentDB.fullname.ilike(f"%{search}%"))

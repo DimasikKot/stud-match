@@ -57,8 +57,26 @@ class UpdateUserRequest(BaseModel):
     skills_set: dict | None = None
 
 
+class UserListItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True, protected_namespaces=())
+
+    id: int
+    fullname: str
+    email: str
+    role: str
+    has_empty_profile: bool = False
+
+    @field_validator("fullname")
+    def mask_fullname(cls, value):
+        return display_person_name(value)
+
+    @field_validator("email")
+    def mask_email_field(cls, value):
+        return mask_email(value)
+
+
 class UserListResponse(BaseModel):
-    data: list[UserResponse]
+    data: list[UserListItemResponse]
 
 
 class ChangePasswordRequest(BaseModel):
@@ -121,7 +139,18 @@ def register(user_in: UserRequest, db: Session = Depends(get_db)):
 )
 def list_users(db: Session = Depends(get_db)):
     users = user_service.fetch_users(db)
-    return UserListResponse(data=[UserResponse.model_validate(u) for u in users])
+    return UserListResponse(
+        data=[
+            UserListItemResponse(
+                id=user.id,
+                fullname=user.fullname,
+                email=user.email,
+                role=user.role,
+                has_empty_profile=not user.skills_set,
+            )
+            for user in users
+        ]
+    )
 
 
 @router.post("/login", response_model=UserResponse)
@@ -205,6 +234,17 @@ def delete_user(
 @router.get("/me", response_model=UserResponse)
 def read_me(current_user: UserDB = Depends(get_current_user)):
     return current_user
+
+
+@router.get("/{user_id}", response_model=UserResponse)
+def get_user(
+    user_id: int,
+    db: Session = Depends(get_db),
+    _: UserDB = Depends(get_current_user),
+):
+    """Отдаёт полный профиль пользователя по id."""
+    user = user_service.fetch_user_by_id(db, user_id)
+    return UserResponse.model_validate(user)
 
 
 @router.patch("/me/password")

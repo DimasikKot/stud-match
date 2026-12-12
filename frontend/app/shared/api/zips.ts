@@ -22,8 +22,6 @@ export interface ZipFileResponse {
   name: string;
   size: number;
   status: (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
-  feature_set: Record<string, unknown> | null;
-  model_version: string | null;
   student_fullname: string | null;
   other_student_fullnames: string[];
 }

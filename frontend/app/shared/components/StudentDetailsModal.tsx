@@ -8,6 +8,7 @@ import {
 import { deleteFile, fileDownloadUrl, fileViewUrl } from "@/shared/api/file";
 import { fetchZips } from "@/shared/api/zips";
 import { FileCard } from "@/shared/components/FileCard";
+import { SkillsChips } from "@/shared/components/SkillsChips";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
@@ -93,17 +94,10 @@ export const StudentDetailsModal = ({
                 <TextUI variant="header" className="mb-2">
                   Словарь навыков
                 </TextUI>
-                {student.skills_set &&
-                Object.keys(student.skills_set).length > 0 ? (
-                  <pre
-                    className="bg-gray-50 border border-gray-200 p-4 text-sm
-                    font-mono whitespace-pre-wrap wrap-break-word max-h-64 overflow-y-auto"
-                  >
-                    {JSON.stringify(student.skills_set, null, 2)}
-                  </pre>
-                ) : (
-                  <TextUI variant="desc">Словарь навыков пуст</TextUI>
-                )}
+                <SkillsChips
+                  skillsSet={student.skills_set}
+                  emptyText="Словарь навыков пуст"
+                />
               </div>
 
               <div>
@@ -136,7 +130,6 @@ export const StudentDetailsModal = ({
                                 name: file.name,
                                 size: file.size,
                                 status: file.status,
-                                feature_set: file.feature_set,
                                 other_student_fullnames:
                                   file.other_student_fullnames,
                               }}

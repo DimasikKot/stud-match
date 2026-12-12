@@ -70,7 +70,7 @@ class GetListStudentResponse(BaseModel):
 
     id: int
     fullname: str
-    skills_set: dict[str, Any]
+    has_empty_profile: bool = False
 
     @field_validator("fullname")
     def mask_fullname(cls, value):
@@ -79,6 +79,14 @@ class GetListStudentResponse(BaseModel):
 
 class GetListStudentsResponse(BaseModel):
     data: list[GetListStudentResponse]
+
+
+def _list_student_response(student) -> GetListStudentResponse:
+    return GetListStudentResponse(
+        id=student.id,
+        fullname=student.fullname,
+        has_empty_profile=not student.skills_set,
+    )
 
 
 @router.get(
@@ -99,7 +107,7 @@ async def get_all_students(
 ):
     students = fetch_all_students(db=db, sort=sort, search=search)
     return GetListStudentsResponse(
-        data=[GetListStudentResponse.model_validate(student) for student in students]
+        data=[_list_student_response(student) for student in students]
     )
 
 
@@ -115,7 +123,7 @@ async def create_student_profiles(
     create_student_profiles_in_db(db=db)
     students = fetch_all_students(db=db, sort=None, search=None)
     return GetListStudentsResponse(
-        data=[GetListStudentResponse.model_validate(student) for student in students]
+        data=[_list_student_response(student) for student in students]
     )
 
 
@@ -125,7 +133,6 @@ class StudentFileResponse(BaseModel):
     size: int
     status: str
     zip_id: int
-    feature_set: dict[str, Any]
     other_student_fullnames: list[str] = []
 
     @field_validator("other_student_fullnames")
@@ -166,7 +173,6 @@ async def get_student(
             size=file_db.rustfs_object.size,
             status=file_db.rustfs_object.status.value,
             zip_id=file_db.zip_id,
-            feature_set=file_db.rustfs_object.feature_set,
             other_student_fullnames=file_db.other_student_fullnames,
         )
         for file_db in student_db.files

@@ -32,8 +32,16 @@ export interface UpdateUserRequest {
   skills_set?: Record<string, unknown>;
 }
 
+export interface UserListItemResponse {
+  id: number;
+  fullname: string;
+  email: string;
+  role: string;
+  has_empty_profile: boolean;
+}
+
 export interface UserListResponse {
-  data: UserResponse[];
+  data: UserListItemResponse[];
 }
 
 export interface MessageResponse {
@@ -78,6 +86,16 @@ export const deleteUser = async (userId: number): Promise<MessageResponse> => {
 export const fetchUsers = async (): Promise<UserListResponse> => {
   try {
     const { data } = await api.get<UserListResponse>("/users/");
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const fetchUser = async (userId: number): Promise<UserResponse> => {
+  try {
+    const { data } = await api.get<UserResponse>(`/users/${userId}`);
     return data;
   } catch (error) {
     errorValidate(error);

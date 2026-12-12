@@ -7,10 +7,10 @@ import {
   type UserResponse,
 } from "@/shared/api/users";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
+import { SkillsChips } from "@/shared/components/SkillsChips";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Администратор",
@@ -60,10 +60,6 @@ export default function Profile() {
     }
   };
 
-  const skillNames = Object.entries(skillsSetToLevels(user?.skills_set)).map(
-    ([name, level]) => `${name} (${level})`,
-  );
-
   return (
     <PageLayout title="Профиль">
       {isLoading ? (
@@ -100,9 +96,7 @@ export default function Profile() {
               <TextUI variant="label" className="mt-2">
                 Навыки
               </TextUI>
-              <TextUI variant="normal">
-                {skillNames.length > 0 ? skillNames.join(", ") : "Не указаны"}
-              </TextUI>
+              <SkillsChips skillsSet={user.skills_set} />
             </div>
           </div>
 

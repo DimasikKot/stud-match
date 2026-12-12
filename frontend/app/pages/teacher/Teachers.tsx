@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 
-import { fetchSkills, type SkillResponse } from "@/shared/api/skills";
 import {
   deleteUser,
+  fetchUser,
   fetchUsers,
   getCurrentUser,
   registerUser,
   updateUser,
+  type UserListItemResponse,
   type UserResponse,
 } from "@/shared/api/users";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
@@ -29,8 +30,7 @@ const emptyTeacherForm = {
 };
 
 export default function Teachers() {
-  const [users, setUsers] = useState<UserResponse[]>([]);
-  const [skills, setSkills] = useState<SkillResponse[]>([]);
+  const [users, setUsers] = useState<UserListItemResponse[]>([]);
   const [isAdmin, setIsAdmin] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [hasError, setHasError] = useState(false);
@@ -40,19 +40,16 @@ export default function Teachers() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
+  const [viewingUserId, setViewingUserId] = useState<number | null>(null);
   const [viewingUser, setViewingUser] = useState<UserResponse | null>(null);
-
-  const loadSkills = () =>
-    fetchSkills()
-      .then((response) => setSkills(response.data))
-      .catch(() => setSkills([]));
+  const [isViewLoading, setIsViewLoading] = useState(false);
+  const [hasViewError, setHasViewError] = useState(false);
 
   useEffect(() => {
     Promise.all([
       fetchUsers()
         .then((response) => setUsers(response.data))
         .catch(() => setHasError(true)),
-      loadSkills(),
       getCurrentUser()
         .then((user) => setIsAdmin(user.role === "admin"))
         .catch(() => setIsAdmin(false)),
@@ -84,13 +81,31 @@ export default function Teachers() {
     }
   };
 
-  const startEdit = (user: UserResponse) => {
-    setEditingUser(user);
+  const openViewUser = async (user: UserListItemResponse) => {
+    setViewingUserId(user.id);
+    setViewingUser(null);
+    setHasViewError(false);
+    setIsViewLoading(true);
+    try {
+      setViewingUser(await fetchUser(user.id));
+    } catch {
+      setHasViewError(true);
+    } finally {
+      setIsViewLoading(false);
+    }
+  };
+
+  const startEdit = async (user: UserListItemResponse) => {
+    try {
+      setEditingUser(await fetchUser(user.id));
+    } catch {
+      // Ошибка уже показана через errorValidate
+    }
   };
 
   const firstAdminId = users.find((user) => user.role === "admin")?.id;
 
-  const handleDeleteUser = async (user: UserResponse) => {
+  const handleDeleteUser = async (user: UserListItemResponse) => {
     if (!window.confirm(`Удалить пользователя ${user.fullname}?`)) return;
 
     setIsSaving(true);
@@ -116,7 +131,19 @@ export default function Teachers() {
     try {
       const updated = await updateUser(editingUser.id, payload);
       setUsers((prev) =>
-        prev.map((user) => (user.id === updated.id ? updated : user)),
+        prev.map((user) =>
+          user.id === updated.id
+            ? {
+                id: updated.id,
+                fullname: updated.fullname,
+                email: updated.email,
+                role: updated.role,
+                has_empty_profile:
+                  !updated.skills_set ||
+                  Object.keys(updated.skills_set).length === 0,
+              }
+            : user,
+        ),
       );
       toast.success("Профиль обновлён");
       setEditingUser(null);
@@ -219,7 +246,7 @@ export default function Teachers() {
               isAdmin={isAdmin}
               isFirstAdmin={user.id === firstAdminId}
               isSaving={isSaving}
-              onClick={() => setViewingUser(user)}
+              onClick={() => openViewUser(user)}
               onEdit={startEdit}
               onDelete={handleDeleteUser}
             />
@@ -232,11 +259,10 @@ export default function Teachers() {
           title="Редактирование преподавателя"
           subtitle={editingUser.fullname}
           onClose={() => setEditingUser(null)}
-          className="max-w-2xl"
+          className="max-w-2xl h-[85vh]"
         >
           <TeacherEditCard
             user={editingUser}
-            skills={skills}
             isSaving={isSaving}
             isFirstAdmin={editingUser.id === firstAdminId}
             onSave={handleSaveEdit}
@@ -245,10 +271,16 @@ export default function Teachers() {
         </ModalUI>
       )}
 
-      {viewingUser && (
+      {viewingUserId !== null && (
         <TeacherDetailsModal
           user={viewingUser}
-          onClose={() => setViewingUser(null)}
+          isLoading={isViewLoading}
+          hasError={hasViewError}
+          onClose={() => {
+            setViewingUserId(null);
+            setViewingUser(null);
+            setHasViewError(false);
+          }}
         />
       )}
     </PageLayout>

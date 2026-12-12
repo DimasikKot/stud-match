@@ -2,11 +2,11 @@ from typing import Any
 from urllib.parse import quote
 
 from app.core.database import SessionLocal
-from app.core.db import FileDB, FileStatus, RustfsObjectDB
+from app.core.db import FileDB, FileStatus, RustfsObjectDB, StudentDB
 from app.services import kafka as kafka_service
 from app.services.masking import display_filename
 from fastapi import HTTPException
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, defer, load_only, selectinload
 from starlette.concurrency import run_in_threadpool
 from starlette.responses import StreamingResponse
 
@@ -58,12 +58,26 @@ def fetch_rustfs_objects(
     query = (
         db.query(RustfsObjectDB)
         .order_by(RustfsObjectDB.model_version.desc())
-        .options(selectinload(RustfsObjectDB.files).selectinload(FileDB.students))
+        .options(
+            defer(RustfsObjectDB.feature_set),
+            selectinload(RustfsObjectDB.files)
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
+        )
     )
 
     if status is not None:
         query = query.filter(RustfsObjectDB.status == status)
     return query.all()
+
+
+def count_rustfs_objects(status: FileStatus | None, db: Session = None) -> int:
+    if db is None:
+        db = SessionLocal()
+    query = db.query(RustfsObjectDB)
+    if status is not None:
+        query = query.filter(RustfsObjectDB.status == status)
+    return query.count()
 
 
 def fetch_rustfs_object_by_id(db: Session, rustfs_object_id: int) -> RustfsObjectDB:
@@ -97,7 +111,15 @@ def delete_missing_objects(db: Session) -> int:
     удалённых записей."""
     from app.services.file import s3_object_exists
 
-    objects = db.query(RustfsObjectDB).all()
+    objects = (
+        db.query(RustfsObjectDB)
+        .options(
+            load_only(
+                RustfsObjectDB.id, RustfsObjectDB.object_key, RustfsObjectDB.bucket
+            )
+        )
+        .all()
+    )
     deleted = 0
     for rustfs_object in objects:
         if s3_object_exists(rustfs_object.object_key, rustfs_object.bucket):
@@ -116,6 +138,13 @@ def queue_not_extracted_objects(
     objects = (
         db.query(RustfsObjectDB)
         .filter(RustfsObjectDB.status == status)
+        .options(
+            load_only(
+                RustfsObjectDB.id,
+                RustfsObjectDB.extension,
+                RustfsObjectDB.status,
+            )
+        )
         .order_by(RustfsObjectDB.extension)
         .all()
     )
@@ -144,7 +173,12 @@ def queue_not_extracted_objects(
 
 def reset_features(db: Session, status: FileStatus = FileStatus.EXTRACTED) -> int:
     """Сбрасывает статус всех rustfs_objects на NOT_EXTRACTED."""
-    objects = db.query(RustfsObjectDB).filter(RustfsObjectDB.status == status).all()
+    objects = (
+        db.query(RustfsObjectDB)
+        .filter(RustfsObjectDB.status == status)
+        .options(load_only(RustfsObjectDB.id, RustfsObjectDB.status))
+        .all()
+    )
     for rustfs_object in objects:
         rustfs_object.status = FileStatus.NOT_EXTRACTED
     db.commit()

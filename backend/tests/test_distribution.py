@@ -1,3 +1,8 @@
+from datetime import datetime
+from types import SimpleNamespace
+
+from app.api.v1.routers.distributions import DistributionListItemResponse
+from app.core.db import DistributionStatus
 from app.services.distribution import (
     _unique_ids,
     normalize_distribution_settings,
@@ -77,3 +82,28 @@ def test_normalize_distribution_settings_unbound_project_ids():
         ]
         == []
     )
+
+
+def test_distribution_list_item_counts_ids():
+    distribution = SimpleNamespace(
+        id=1,
+        name="test",
+        status=DistributionStatus.NOT_STARTED,
+        selected_project_ids=[1, 2],
+        selected_student_ids=[3],
+        selected_teacher_ids=[],
+        updated_at=datetime(2026, 1, 1),
+    )
+    item = DistributionListItemResponse.model_validate(distribution)
+    assert item.project_count == 2
+    assert item.student_count == 1
+    assert item.teacher_count == 0
+    assert item.model_dump() == {
+        "id": 1,
+        "name": "test",
+        "status": DistributionStatus.NOT_STARTED,
+        "student_count": 1,
+        "project_count": 2,
+        "teacher_count": 0,
+        "updated_at": datetime(2026, 1, 1),
+    }

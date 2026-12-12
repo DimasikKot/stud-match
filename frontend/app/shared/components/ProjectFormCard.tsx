@@ -1,7 +1,6 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 
-import type { SkillResponse } from "@/shared/api/skills";
 import type {
   ProjectDetailResponse,
   ProjectRequest,
@@ -29,13 +28,11 @@ const parseStudents = (value: string): number | null => {
 
 export const ProjectFormCard = ({
   project,
-  skills,
   isSaving,
   onSave,
   onCancel,
 }: {
   project?: ProjectDetailResponse | null;
-  skills: SkillResponse[];
   isSaving: boolean;
   onSave: (payload: ProjectRequest) => void;
   onCancel: () => void;
@@ -153,7 +150,6 @@ export const ProjectFormCard = ({
           <TextUI variant="label">Навыки</TextUI>
 
           <SkillsPicker
-            skills={skills}
             value={form.skillLevels}
             onChange={(levels) =>
               setForm((prev) => ({ ...prev, skillLevels: levels }))

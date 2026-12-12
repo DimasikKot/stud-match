@@ -1,6 +1,5 @@
 import { useState } from "react";
 
-import type { SkillResponse } from "@/shared/api/skills";
 import type { UserResponse } from "@/shared/api/users";
 import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 import { SkillsPicker } from "./SkillsPicker";
@@ -21,14 +20,12 @@ export type TeacherEditPayload = {
 
 export const TeacherEditCard = ({
   user,
-  skills,
   isSaving,
   isFirstAdmin,
   onSave,
   onCancel,
 }: {
   user: UserResponse;
-  skills: SkillResponse[];
   isSaving: boolean;
   isFirstAdmin: boolean;
   onSave: (payload: TeacherEditPayload) => void;
@@ -97,7 +94,6 @@ export const TeacherEditCard = ({
       </div>
 
       <SkillsPicker
-        skills={skills}
         value={form.skillLevels}
         onChange={(levels) =>
           setForm((prev) => ({ ...prev, skillLevels: levels }))

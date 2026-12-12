@@ -1,5 +1,5 @@
 import type { ProjectDetailResponse } from "@/shared/api/projects";
-import { skillsSetToLevels } from "@/shared/utils/skillsSet";
+import { SkillsChips } from "@/shared/components/SkillsChips";
 import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
@@ -23,10 +23,6 @@ export const ProjectDetailsModal = ({
     typeof constraints.max_students === "number"
       ? constraints.max_students
       : null;
-  const skills = project
-    ? Object.entries(skillsSetToLevels(project.skills_set))
-    : [];
-
   return (
     <ModalUI
       title={project ? project.name : "Проект"}
@@ -62,10 +58,9 @@ export const ProjectDetailsModal = ({
 
           <div>
             <TextUI variant="label">Навыки</TextUI>
-            <TextUI variant="desc" className="mt-1">
-              {skills.map(([name, level]) => `${name} (${level})`).join(", ") ||
-                "Не указаны"}
-            </TextUI>
+            <div className="mt-1">
+              <SkillsChips skillsSet={project.skills_set} />
+            </div>
           </div>
         </div>
       ) : null}

@@ -25,12 +25,9 @@ class RustfsObjectListResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True, protected_namespaces=())
 
     id: int
-    object_key: str
-    extension: str
     size: int
     filename: str
     status: FileStatus
-    feature_set: dict[str, Any]
     model_version: str
     updated_at: str
     student_fullnames: list[str] = []
@@ -48,24 +45,26 @@ class RustfsObjectListResponseData(BaseModel):
 @router.get("/")
 async def get_rustfs_objects(
     status: FileStatus | None = None,
+    details: bool = False,
     db: Session = Depends(get_db),
 ):
-    """Отдаёт содержимое rustfs_objects по id.
+    """Отдаёт количество rustfs_objects по статусу.
 
-    Используется воркером features для скачивания файла на обработку,
-    без cookie-авторизации."""
+    С details=true отдаёт и сами объекты для админского интерфейса."""
+    if not details:
+        return RustfsObjectListResponseData(
+            count=rustfs_object.count_rustfs_objects(status, db),
+            data=[],
+        )
     rustfs_objects_list = rustfs_object.fetch_rustfs_objects(status, db)
     return RustfsObjectListResponseData(
         count=len(rustfs_objects_list),
         data=[
             RustfsObjectListResponse(
                 id=rustfs_object.id,
-                object_key=rustfs_object.object_key,
-                extension=rustfs_object.extension,
                 size=rustfs_object.size,
                 filename=display_filename(rustfs_object.filename),
                 status=rustfs_object.status,
-                feature_set=rustfs_object.feature_set,
                 model_version=rustfs_object.model_version,
                 updated_at=(rustfs_object.updated_at + timedelta(hours=5)).strftime(
                     "%Y-%m-%d %H:%M:%S"
@@ -79,6 +78,27 @@ async def get_rustfs_objects(
 
 def _object_filename(rustfs_object_db: RustfsObjectDB) -> str:
     return rustfs_object_db.filename
+
+
+class RustfsObjectFeaturesResponse(BaseModel):
+    feature_set: dict[str, Any] | None = None
+    model_version: str | None = None
+
+
+@router.get(
+    "/{rustfs_object_id}/features",
+    response_model=RustfsObjectFeaturesResponse,
+)
+async def get_rustfs_object_features(
+    rustfs_object_id: int,
+    db: Session = Depends(get_db),
+):
+    """Отдаёт признаки объекта, запрашиваются лениво при наведении на tooltip."""
+    rustfs_object_db = rustfs_object.fetch_rustfs_object_by_id(db, rustfs_object_id)
+    return RustfsObjectFeaturesResponse(
+        feature_set=rustfs_object_db.feature_set,
+        model_version=rustfs_object_db.model_version,
+    )
 
 
 @router.get("/{rustfs_object_id}/view")

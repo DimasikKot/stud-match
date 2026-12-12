@@ -24,15 +24,17 @@ export type RustfsObjectStatusValue =
 
 export interface RustfsObjectResponse {
   id: number;
-  object_key: string;
-  extension: string;
   size: number;
   filename: string;
   status: RustfsObjectStatusValue;
-  feature_set: Record<string, unknown>;
   model_version: string;
   updated_at: string;
   student_fullnames: string[];
+}
+
+export interface RustfsObjectFeaturesResponse {
+  feature_set: Record<string, unknown> | null;
+  model_version: string | null;
 }
 
 export interface RustfsObjectsResponse {
@@ -51,14 +53,29 @@ export const rustfsObjectDownloadUrl = (rustfsObjectId: number) =>
 
 export const fetchRustfsObjects = async (
   status: RustfsObjectStatusValue,
+  details = false,
 ): Promise<RustfsObjectsResponse | undefined> => {
   try {
     const { data } = await api.get<RustfsObjectsResponse>(
-      `/rustfs-objects/?status=${status}`,
+      `/rustfs-objects/?status=${status}${details ? "&details=true" : ""}`,
     );
     return data;
   } catch (error) {
     errorValidate(error);
+  }
+};
+
+export const fetchRustfsObjectFeatures = async (
+  rustfsObjectId: number,
+): Promise<RustfsObjectFeaturesResponse> => {
+  try {
+    const { data } = await api.get<RustfsObjectFeaturesResponse>(
+      `/rustfs-objects/${rustfsObjectId}/features`,
+    );
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
   }
 };
 

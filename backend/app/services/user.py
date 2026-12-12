@@ -12,13 +12,13 @@ from app.services.auth import (
 )
 from fastapi import HTTPException, status
 from sqlalchemy import case
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 from redis import Redis
 
 
 def register_user(db: Session, fullname: str, email: str, password: str) -> UserDB:
-    existing = db.query(UserDB).filter(UserDB.email == email).first()
+    existing = db.query(UserDB.id).filter(UserDB.email == email).first() is not None
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -39,6 +39,15 @@ def register_user(db: Session, fullname: str, email: str, password: str) -> User
 def fetch_users(db: Session) -> list[UserDB]:
     return (
         db.query(UserDB)
+        .options(
+            load_only(
+                UserDB.id,
+                UserDB.fullname,
+                UserDB.email,
+                UserDB.role,
+                UserDB.skills_set,
+            )
+        )
         .order_by(
             case((UserDB.role == UserRole.ADMIN, 0), else_=1),
             UserDB.id,
@@ -48,7 +57,21 @@ def fetch_users(db: Session) -> list[UserDB]:
 
 
 def fetch_user_by_id(db: Session, user_id: int) -> UserDB:
-    user = db.query(UserDB).filter(UserDB.id == user_id).first()
+    user = (
+        db.query(UserDB)
+        .filter(UserDB.id == user_id)
+        .options(
+            load_only(
+                UserDB.id,
+                UserDB.fullname,
+                UserDB.email,
+                UserDB.role,
+                UserDB.skills_set,
+                UserDB.model_version,
+            )
+        )
+        .first()
+    )
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
@@ -68,7 +91,7 @@ def update_user_by_id(
     user = fetch_user_by_id(db, user_id)
 
     if email is not None and email != user.email:
-        existing = db.query(UserDB).filter(UserDB.email == email).first()
+        existing = db.query(UserDB.id).filter(UserDB.email == email).first() is not None
         if existing:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
@@ -92,6 +115,7 @@ def update_user_by_id(
             first_admin = (
                 db.query(UserDB)
                 .filter(UserDB.role == UserRole.ADMIN)
+                .options(load_only(UserDB.id, UserDB.role))
                 .order_by(UserDB.id)
                 .first()
             )
@@ -116,6 +140,7 @@ def delete_user_by_id(db: Session, user_id: int) -> None:
         first_admin = (
             db.query(UserDB)
             .filter(UserDB.role == UserRole.ADMIN)
+            .options(load_only(UserDB.id, UserDB.role))
             .order_by(UserDB.id)
             .first()
         )
@@ -217,7 +242,12 @@ def rotate_auth_tokens(
         )
 
     # Проверяем, что пользователь существует
-    user = db.query(UserDB).filter(UserDB.id == int(user_id)).first()
+    user = (
+        db.query(UserDB)
+        .filter(UserDB.id == int(user_id))
+        .options(load_only(UserDB.id))
+        .first()
+    )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,

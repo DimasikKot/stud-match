@@ -29,8 +29,30 @@ export interface DistributionResponse {
   updated_at: string;
 }
 
+export interface DistributionListItem {
+  id: number;
+  name: string;
+  status: DistributionStatusValue;
+  student_count: number;
+  project_count: number;
+  teacher_count: number;
+  updated_at: string;
+}
+
+export const toDistributionListItem = (
+  distribution: DistributionResponse,
+): DistributionListItem => ({
+  id: distribution.id,
+  name: distribution.name,
+  status: distribution.status,
+  student_count: distribution.selected_student_ids.length,
+  project_count: distribution.selected_project_ids.length,
+  teacher_count: distribution.selected_teacher_ids.length,
+  updated_at: distribution.updated_at,
+});
+
 export interface DistributionListResponse {
-  data: DistributionResponse[];
+  data: DistributionListItem[];
 }
 
 export interface DistributionRequest {

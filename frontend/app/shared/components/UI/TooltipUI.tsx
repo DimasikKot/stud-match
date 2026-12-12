@@ -58,6 +58,7 @@ const formatMetrics = (
 
 export const TooltipUI = ({
   content,
+  loader,
   children,
   className: customClassName,
   isJSON = false,
@@ -65,6 +66,7 @@ export const TooltipUI = ({
   placement = "right",
 }: {
   content?: string | Record<string, unknown>;
+  loader?: () => Promise<Record<string, unknown> | null | undefined>;
   children: React.ReactNode;
   className?: string;
   isJSON?: boolean;
@@ -72,6 +74,11 @@ export const TooltipUI = ({
   placement?: "right" | "top" | "bottom";
 }) => {
   const [visible, setVisible] = useState(false);
+  const [loadedContent, setLoadedContent] = useState<
+    Record<string, unknown> | null | undefined
+  >(undefined);
+  const [isLoadingContent, setIsLoadingContent] = useState(false);
+  const requestedRef = useRef(false);
   const [position, setPosition] = useState<{
     left: number;
     top: number;
@@ -113,6 +120,22 @@ export const TooltipUI = ({
     );
   }, [visible, placement]);
 
+  useEffect(() => {
+    if (!visible || !loader || requestedRef.current) return;
+    requestedRef.current = true;
+    setIsLoadingContent(true);
+    loader()
+      .then(setLoadedContent)
+      .catch(() => setLoadedContent(null))
+      .finally(() => setIsLoadingContent(false));
+  }, [visible, loader]);
+
+  const effectiveContent = content ?? loadedContent;
+  const hasContent =
+    !!effectiveContent &&
+    (typeof effectiveContent !== "object" ||
+      Object.keys(effectiveContent).length > 0);
+
   const handleMouseEnter = () => {
     timerRef.current = setTimeout(() => setVisible(true), 1000);
   };
@@ -135,7 +158,7 @@ export const TooltipUI = ({
       {children}
 
       {visible &&
-        content &&
+        (hasContent || isLoadingContent) &&
         position &&
         createPortal(
           <div
@@ -151,9 +174,11 @@ export const TooltipUI = ({
               isSelectable
               className="text-white whitespace-pre-wrap"
             >
-              {isJSON && typeof content !== "string"
-                ? formatMetrics(JSONSpaces, content)
-                : String(content)}
+              {isLoadingContent
+                ? "Загрузка..."
+                : isJSON && typeof effectiveContent !== "string"
+                  ? formatMetrics(JSONSpaces, effectiveContent)
+                  : String(effectiveContent)}
             </TextUI>
           </div>,
           document.body,

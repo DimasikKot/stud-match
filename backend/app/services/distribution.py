@@ -12,7 +12,7 @@ from app.core.db import (
 from app.services import kafka
 from fastapi import HTTPException
 from fastapi import status as http_status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 
 def _unique_ids(ids: list[int]) -> list[int]:
@@ -125,7 +125,12 @@ def _validate_project_ids(
     if not project_ids:
         return
 
-    projects = db.query(ProjectDB).filter(ProjectDB.id.in_(project_ids)).all()
+    projects = (
+        db.query(ProjectDB)
+        .filter(ProjectDB.id.in_(project_ids))
+        .options(load_only(ProjectDB.id, ProjectDB.user_id))
+        .all()
+    )
     projects_by_id = {project.id: project for project in projects}
     missing_ids = [
         project_id for project_id in project_ids if project_id not in projects_by_id
@@ -174,6 +179,17 @@ def fetch_distributions_by_user_id(
     return (
         db.query(DistributionDB)
         .filter(DistributionDB.user_id == user_id)
+        .options(
+            load_only(
+                DistributionDB.id,
+                DistributionDB.name,
+                DistributionDB.status,
+                DistributionDB.selected_project_ids,
+                DistributionDB.selected_student_ids,
+                DistributionDB.selected_teacher_ids,
+                DistributionDB.updated_at,
+            )
+        )
         .order_by(DistributionDB.updated_at.desc(), DistributionDB.id.desc())
         .all()
     )
@@ -312,6 +328,15 @@ def queue_not_started_distributions(db: Session) -> int:
     distributions = (
         db.query(DistributionDB)
         .filter(DistributionDB.status == DistributionStatus.NOT_STARTED)
+        .options(
+            load_only(
+                DistributionDB.id,
+                DistributionDB.status,
+                DistributionDB.selected_project_ids,
+                DistributionDB.selected_student_ids,
+                DistributionDB.selected_teacher_ids,
+            )
+        )
         .all()
     )
     queued = 0
@@ -366,7 +391,20 @@ def fetch_distribution_entities(
     distribution_id: int,
 ) -> dict[str, list[dict[str, Any]]]:
     """Отдаёт сущности распределения с их skills_set для воркера."""
-    distribution = db.get(DistributionDB, distribution_id)
+    distribution = (
+        db.query(DistributionDB)
+        .filter(DistributionDB.id == distribution_id)
+        .options(
+            load_only(
+                DistributionDB.id,
+                DistributionDB.selected_project_ids,
+                DistributionDB.selected_student_ids,
+                DistributionDB.selected_teacher_ids,
+                DistributionDB.settings_set,
+            )
+        )
+        .first()
+    )
     if distribution is None:
         raise HTTPException(
             status_code=http_status.HTTP_404_NOT_FOUND,
@@ -377,12 +415,18 @@ def fetch_distribution_entities(
         model,
         ids: list[int],
         name_attr: str,
+        columns: tuple,
         extra_fields: tuple[str, ...] = (),
     ):
         order = {entity_id: pos for pos, entity_id in enumerate(ids or [])}
         if not order:
             return []
-        rows = db.query(model).filter(model.id.in_(list(order))).all()
+        rows = (
+            db.query(model)
+            .filter(model.id.in_(list(order)))
+            .options(load_only(*columns))
+            .all()
+        )
         rows.sort(key=lambda row: order[row.id])
         return [
             {
@@ -396,15 +440,28 @@ def fetch_distribution_entities(
 
     entities = {
         "students": by_selected_ids(
-            StudentDB, distribution.selected_student_ids, "fullname"
+            StudentDB,
+            distribution.selected_student_ids,
+            "fullname",
+            (StudentDB.id, StudentDB.fullname, StudentDB.skills_set),
         ),
         "teachers": by_selected_ids(
-            UserDB, distribution.selected_teacher_ids, "fullname"
+            UserDB,
+            distribution.selected_teacher_ids,
+            "fullname",
+            (UserDB.id, UserDB.fullname, UserDB.skills_set),
         ),
         "projects": by_selected_ids(
             ProjectDB,
             distribution.selected_project_ids,
             "name",
+            (
+                ProjectDB.id,
+                ProjectDB.name,
+                ProjectDB.skills_set,
+                ProjectDB.constraints_set,
+                ProjectDB.user_id,
+            ),
             ("constraints_set", "user_id"),
         ),
         "settings": distribution.settings_set or {},
@@ -417,7 +474,10 @@ def fetch_distribution_entities(
     owner_names = (
         {
             row.id: row.fullname
-            for row in db.query(UserDB).filter(UserDB.id.in_(owner_ids)).all()
+            for row in db.query(UserDB)
+            .filter(UserDB.id.in_(owner_ids))
+            .options(load_only(UserDB.id, UserDB.fullname))
+            .all()
         }
         if owner_ids
         else {}

@@ -3,7 +3,7 @@ from typing import Any
 
 from app.core.db import ProjectDB, SkillDB, StudentDB, UserDB
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 
 def fetch_skills(db: Session) -> list[SkillDB]:
@@ -17,7 +17,7 @@ def create_skill(db: Session, name: str) -> SkillDB:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Некорректное название навыка",
         )
-    existing = db.query(SkillDB).filter(SkillDB.name.ilike(name)).first()
+    existing = db.query(SkillDB.id).filter(SkillDB.name.ilike(name)).first() is not None
     if existing:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -57,7 +57,6 @@ _SKILL_STOP_WORDS = frozenset(
         "library",
         "язык",
         "система",
-        "api",
         "code",
     }
 )
@@ -266,7 +265,9 @@ def _normalized_skills_set(skills_set: Any) -> dict[str, Any]:
 
 
 def _student_skill_names(db: Session) -> tuple[int, set[str]]:
-    students = db.query(StudentDB).all()
+    students = (
+        db.query(StudentDB).options(load_only(StudentDB.id, StudentDB.skills_set)).all()
+    )
     names: set[str] = set()
 
     for student in students:
@@ -310,7 +311,9 @@ def register_skills(db: Session, skills_set: Any) -> int:
 
 def sync_skills_with_students(db: Session) -> dict[str, Any]:
     students_normalized = 0
-    for student in db.query(StudentDB).all():
+    for student in (
+        db.query(StudentDB).options(load_only(StudentDB.id, StudentDB.skills_set)).all()
+    ):
         normalized = _normalized_skills_set(student.skills_set)
         if normalized != student.skills_set:
             student.skills_set = normalized
@@ -332,14 +335,16 @@ def sync_skills_with_students(db: Session) -> dict[str, Any]:
             skill.name = name
 
     teachers_normalized = 0
-    for user in db.query(UserDB).all():
+    for user in db.query(UserDB).options(load_only(UserDB.id, UserDB.skills_set)).all():
         normalized = _normalized_skills_set(user.skills_set)
         if normalized != user.skills_set:
             user.skills_set = normalized
             teachers_normalized += 1
 
     projects_normalized = 0
-    for project in db.query(ProjectDB).all():
+    for project in (
+        db.query(ProjectDB).options(load_only(ProjectDB.id, ProjectDB.skills_set)).all()
+    ):
         normalized = _normalized_skills_set(project.skills_set)
         if normalized != project.skills_set:
             project.skills_set = normalized

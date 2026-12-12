@@ -7,15 +7,27 @@ import {
   fetchDistribution,
   fetchDistributions,
   runDistribution,
+  toDistributionListItem,
   updateDistribution,
   type DistributionAlgorithm,
+  type DistributionListItem,
   type DistributionResponse,
 } from "@/shared/api/distributions";
-import { fetchProjects, type ProjectResponse } from "@/shared/api/projects";
-import { fetchStudents, type StudentResponse } from "@/shared/api/students";
 import {
+  fetchProject,
+  fetchProjects,
+  type ProjectResponse,
+} from "@/shared/api/projects";
+import {
+  fetchStudent,
+  fetchStudents,
+  type StudentResponse,
+} from "@/shared/api/students";
+import {
+  fetchUser,
   fetchUsers,
   getCurrentUser,
+  type UserListItemResponse,
   type UserResponse,
 } from "@/shared/api/users";
 import { DistributionCard } from "@/shared/components/DistributionCard";
@@ -35,7 +47,7 @@ type SelectionOption = {
   label: string;
   hasEmptyProfile?: boolean;
   isMissing?: boolean;
-  skills_set?: Record<string, unknown>;
+  skillsLoader?: () => Promise<Record<string, unknown> | null | undefined>;
 };
 
 type DistributionForm = {
@@ -97,7 +109,7 @@ function SelectionList({
         ) : (
           options.map((option) => (
             <div key={option.id} className="flex items-center">
-              <TooltipUI content={option.skills_set} placement="bottom" isJSON>
+              <TooltipUI loader={option.skillsLoader} placement="bottom" isJSON>
                 <CheckboxUI
                   value={selectedIds.includes(option.id)}
                   title={option.label}
@@ -120,10 +132,10 @@ function SelectionList({
 
 export default function Distributions() {
   const [currentUser, setCurrentUser] = useState<UserResponse | null>(null);
-  const [users, setUsers] = useState<UserResponse[]>([]);
+  const [users, setUsers] = useState<UserListItemResponse[]>([]);
   const [students, setStudents] = useState<StudentResponse[]>([]);
   const [projects, setProjects] = useState<ProjectResponse[]>([]);
-  const [distributions, setDistributions] = useState<DistributionResponse[]>(
+  const [distributions, setDistributions] = useState<DistributionListItem[]>(
     [],
   );
   const [isLoading, setIsLoading] = useState(true);
@@ -135,37 +147,28 @@ export default function Distributions() {
   const [form, setForm] = useState<DistributionForm>(emptyForm);
   const [isSaving, setIsSaving] = useState(false);
   const [runningId, setRunningId] = useState<number | null>(null);
+  const [viewingDistributionId, setViewingDistributionId] = useState<
+    number | null
+  >(null);
   const [viewingDistribution, setViewingDistribution] =
     useState<DistributionResponse | null>(null);
   const [isViewLoading, setIsViewLoading] = useState(false);
   const [hasViewError, setHasViewError] = useState(false);
+  const [isOptionsLoading, setIsOptionsLoading] = useState(false);
 
   useEffect(() => {
     let active = true;
 
     const load = async () => {
       try {
-        const user = await getCurrentUser();
-        if (!active) return;
-
-        const [
-          studentsResponse,
-          projectsResponse,
-          distributionsResponse,
-          usersResponse,
-        ] = await Promise.all([
-          fetchStudents(),
-          fetchProjects(),
+        const [user, distributionsResponse] = await Promise.all([
+          getCurrentUser(),
           fetchDistributions(),
-          fetchUsers(),
         ]);
 
         if (!active) return;
         setCurrentUser(user);
-        setStudents(studentsResponse.data);
-        setProjects(projectsResponse.data);
         setDistributions(distributionsResponse.data);
-        setUsers(usersResponse.data);
       } catch {
         if (active) setHasError(true);
       } finally {
@@ -190,9 +193,6 @@ export default function Distributions() {
     return () => clearInterval(interval);
   }, []);
 
-  const hasEmptySkills = (skillsSet?: Record<string, unknown>) =>
-    !skillsSet || Object.keys(skillsSet).length === 0;
-
   const sortOptions = (options: SelectionOption[]) => [
     ...options.filter((option) => !option.hasEmptyProfile),
     ...options.filter((option) => option.hasEmptyProfile),
@@ -215,8 +215,9 @@ export default function Distributions() {
       students.map((student) => ({
         id: student.id,
         label: student.fullname,
-        hasEmptyProfile: hasEmptySkills(student.skills_set),
-        skills_set: student.skills_set,
+        hasEmptyProfile: student.has_empty_profile,
+        skillsLoader: async () =>
+          (await fetchStudent(student.id)).skills_set ?? null,
       })),
     ),
     editingDistribution?.selected_student_ids ?? [],
@@ -226,17 +227,18 @@ export default function Distributions() {
       projects.map((project) => ({
         id: project.id,
         label: project.name,
-        hasEmptyProfile: hasEmptySkills(project.skills_set),
-        skills_set: project.skills_set,
+        hasEmptyProfile: project.has_empty_profile,
+        skillsLoader: async () =>
+          (await fetchProject(project.id)).skills_set ?? null,
       })),
     ),
     editingDistribution?.selected_project_ids ?? [],
   );
-  const toTeacherOption = (user: UserResponse): SelectionOption => ({
+  const toTeacherOption = (user: UserListItemResponse): SelectionOption => ({
     id: user.id,
     label: user.fullname,
-    hasEmptyProfile: hasEmptySkills(user.skills_set),
-    skills_set: user.skills_set,
+    hasEmptyProfile: user.has_empty_profile,
+    skillsLoader: async () => (await fetchUser(user.id)).skills_set ?? null,
   });
   const teacherOptions = withMissingOptions(
     [
@@ -254,7 +256,23 @@ export default function Distributions() {
     setForm(emptyForm);
   };
 
+  const loadSelectionData = async () => {
+    setIsOptionsLoading(true);
+    try {
+      const [studentsResponse, projectsResponse, usersResponse] =
+        await Promise.all([fetchStudents(), fetchProjects(), fetchUsers()]);
+      setStudents(studentsResponse.data);
+      setProjects(projectsResponse.data);
+      setUsers(usersResponse.data);
+    } catch {
+      // Ошибка уже показана через errorValidate
+    } finally {
+      setIsOptionsLoading(false);
+    }
+  };
+
   const openCreateForm = () => {
+    void loadSelectionData();
     setEditingDistribution(null);
     setForm({
       ...emptyForm,
@@ -263,19 +281,25 @@ export default function Distributions() {
     setShowForm(true);
   };
 
-  const openEditForm = (distribution: DistributionResponse) => {
-    setEditingDistribution(distribution);
-    setForm({
-      name: distribution.name,
-      projectIds: [...distribution.selected_project_ids],
-      studentIds: [...distribution.selected_student_ids],
-      teacherIds: [...distribution.selected_teacher_ids],
-      algorithm: distribution.settings_set?.algorithm ?? "matching-v6",
-      unboundProjectIds: [
-        ...(distribution.settings_set?.unbound_project_ids ?? []),
-      ],
-    });
-    setShowForm(true);
+  const openEditForm = async (distribution: DistributionListItem) => {
+    void loadSelectionData();
+    try {
+      const detail = await fetchDistribution(distribution.id);
+      setEditingDistribution(detail);
+      setForm({
+        name: detail.name,
+        projectIds: [...detail.selected_project_ids],
+        studentIds: [...detail.selected_student_ids],
+        teacherIds: [...detail.selected_teacher_ids],
+        algorithm: detail.settings_set?.algorithm ?? "matching-v6",
+        unboundProjectIds: [
+          ...(detail.settings_set?.unbound_project_ids ?? []),
+        ],
+      });
+      setShowForm(true);
+    } catch {
+      // Ошибка уже показана через errorValidate
+    }
   };
 
   const toggleOption = (key: SelectionKey, option: SelectionOption) => {
@@ -358,12 +382,14 @@ export default function Distributions() {
           payload,
         );
         setDistributions((prev) =>
-          prev.map((item) => (item.id === updated.id ? updated : item)),
+          prev.map((item) =>
+            item.id === updated.id ? toDistributionListItem(updated) : item,
+          ),
         );
         toast.success("Распределение обновлено");
       } else {
         const created = await createDistribution(payload);
-        setDistributions((prev) => [created, ...prev]);
+        setDistributions((prev) => [toDistributionListItem(created), ...prev]);
         toast.success("Распределение создано");
       }
 
@@ -375,7 +401,7 @@ export default function Distributions() {
     }
   };
 
-  const handleDelete = async (distribution: DistributionResponse) => {
+  const handleDelete = async (distribution: DistributionListItem) => {
     try {
       await deleteDistribution(distribution.id);
       setDistributions((prev) =>
@@ -387,15 +413,18 @@ export default function Distributions() {
     }
   };
 
-  const handleView = async (distribution: DistributionResponse) => {
-    setViewingDistribution(distribution);
+  const handleView = async (distribution: DistributionListItem) => {
+    setViewingDistributionId(distribution.id);
+    setViewingDistribution(null);
     setIsViewLoading(true);
     setHasViewError(false);
     try {
       const fresh = await fetchDistribution(distribution.id);
       setViewingDistribution(fresh);
       setDistributions((prev) =>
-        prev.map((item) => (item.id === fresh.id ? fresh : item)),
+        prev.map((item) =>
+          item.id === fresh.id ? toDistributionListItem(fresh) : item,
+        ),
       );
     } catch {
       setHasViewError(true);
@@ -404,12 +433,14 @@ export default function Distributions() {
     }
   };
 
-  const handleRun = async (distribution: DistributionResponse) => {
+  const handleRun = async (distribution: DistributionListItem) => {
     setRunningId(distribution.id);
     try {
       const updated = await runDistribution(distribution.id);
       setDistributions((prev) =>
-        prev.map((item) => (item.id === updated.id ? updated : item)),
+        prev.map((item) =>
+          item.id === updated.id ? toDistributionListItem(updated) : item,
+        ),
       );
       toast.success("Распределение отправлено в очередь");
     } catch {
@@ -476,7 +507,9 @@ export default function Distributions() {
                   toggleAllIds("studentIds", selectableIds(studentOptions))
                 }
                 selectAllLabel="Выбрать всех"
-                emptyText="Студентов пока нет"
+                emptyText={
+                  isOptionsLoading ? "Загрузка..." : "Студентов пока нет"
+                }
               />
 
               <SelectionList
@@ -488,7 +521,11 @@ export default function Distributions() {
                   toggleAllIds("projectIds", selectableIds(projectOptions))
                 }
                 selectAllLabel="Выбрать все"
-                emptyText="Созданных проектов пока нет"
+                emptyText={
+                  isOptionsLoading
+                    ? "Загрузка..."
+                    : "Созданных проектов пока нет"
+                }
                 renderExtra={(option) => (
                   <TooltipUI
                     content="Привязан к преподавателю. Снимите галочку, чтобы автоматически подобрать преподавателя из выбранных по навыкам"
@@ -511,7 +548,9 @@ export default function Distributions() {
                   toggleAllIds("teacherIds", selectableIds(teacherOptions))
                 }
                 selectAllLabel="Выбрать всех"
-                emptyText="Преподаватель не загружен"
+                emptyText={
+                  isOptionsLoading ? "Загрузка..." : "Преподаватель не загружен"
+                }
               />
             </div>
 
@@ -582,12 +621,13 @@ export default function Distributions() {
         </div>
       )}
 
-      {viewingDistribution && (
+      {viewingDistributionId !== null && (
         <DistributionDetailsModal
           distribution={viewingDistribution}
           isLoading={isViewLoading}
           hasError={hasViewError}
           onClose={() => {
+            setViewingDistributionId(null);
             setViewingDistribution(null);
             setHasViewError(false);
           }}

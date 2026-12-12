@@ -22,7 +22,7 @@ export const StudentCard = ({
             variant="normal"
             title={student.fullname}
             className={`mt-1 line-clamp-1 ${
-              hasEmptyProfile(student.skills_set) ? "text-red-600" : ""
+              student.has_empty_profile ? "text-red-600" : ""
             }`}
           >
             {student.fullname}
@@ -34,7 +34,3 @@ export const StudentCard = ({
     </div>
   );
 };
-
-function hasEmptyProfile(skillsSet?: Record<string, unknown>) {
-  return !skillsSet || Object.keys(skillsSet).length === 0;
-}

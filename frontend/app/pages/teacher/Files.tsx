@@ -43,9 +43,12 @@ export function Files() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [zips, setZips] = useState<ZipResponse[]>([]);
-  const [rustfsObjects, setRustfsObjects] = useState<
-    Partial<Record<RustfsObjectStatusValue, RustfsObjectsResponse>>
+  const [rustfsCounts, setRustfsCounts] = useState<
+    Partial<Record<RustfsObjectStatusValue, number>>
   >({});
+  const [modalObjects, setModalObjects] = useState<
+    RustfsObjectsResponse | undefined
+  >(undefined);
   const [kafkaTopics, setKafkaTopics] = useState<
     Partial<Record<string, GetHealthResponse | undefined>>
   >({});
@@ -71,12 +74,26 @@ export function Files() {
         async (status) => [status, await fetchRustfsObjects(status)] as const,
       ),
     ).then((entries) => {
-      setRustfsObjects(
+      setRustfsCounts(
         Object.fromEntries(
-          entries.filter(([, response]) => response !== undefined),
-        ) as Partial<Record<RustfsObjectStatusValue, RustfsObjectsResponse>>,
+          entries
+            .filter(([, response]) => response !== undefined)
+            .map(([status, response]) => [status, response?.count ?? 0]),
+        ),
       );
     });
+  };
+
+  const loadModalObjects = (status: RustfsObjectStatusValue) => {
+    setModalObjects(undefined);
+    fetchRustfsObjects(status, true).then((response) => {
+      if (response) setModalObjects(response);
+    });
+  };
+
+  const openObjectsModal = (status: RustfsObjectStatusValue) => {
+    setObjectsModalStatus(status);
+    loadModalObjects(status);
   };
 
   const loadKafkaTopics = () => {
@@ -114,6 +131,7 @@ export function Files() {
       }
       loadRustfsObjects();
       loadKafkaTopics();
+      if (objectsModalStatus) loadModalObjects(objectsModalStatus);
     } finally {
       setIsExtracting(false);
     }
@@ -127,6 +145,7 @@ export function Files() {
         toast.success(response.detail);
       }
       loadRustfsObjects();
+      if (objectsModalStatus) loadModalObjects(objectsModalStatus);
     } finally {
       setIsCleaningMissing(false);
     }
@@ -178,6 +197,7 @@ export function Files() {
       await deleteRustfsObject(object.id);
       toast.success(`Объект "${object.filename}" удалён`);
       loadRustfsObjects();
+      if (objectsModalStatus) loadModalObjects(objectsModalStatus);
     } catch {
       toast.error("Не удалось удалить объект");
     }
@@ -210,19 +230,17 @@ export function Files() {
 
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 mb-8">
         {Object.values(RustfsObjectStatus).map((status) => {
-          const response = rustfsObjects[status];
+          const count = rustfsCounts[status];
           return (
             <div
               key={status}
-              onClick={() => setObjectsModalStatus(status)}
+              onClick={() => openObjectsModal(status)}
               className="bg-white border border-gray-300 p-4 cursor-pointer
                 hover:border-gray-400 hover:shadow-md transition-all"
             >
               <TextUI variant="label">{STATUS_LABELS[status]}</TextUI>
 
-              <TextUI variant="header">
-                {response ? response.count : "..."}
-              </TextUI>
+              <TextUI variant="header">{count ?? "..."}</TextUI>
 
               {status === RustfsObjectStatus.NotExtracted && (
                 <ButtonUI
@@ -421,7 +439,7 @@ export function Files() {
       {objectsModalStatus && (
         <RustfsObjectsModal
           status={objectsModalStatus}
-          response={rustfsObjects[objectsModalStatus]}
+          response={modalObjects}
           onDelete={handleDeleteRustfsObject}
           onClose={() => setObjectsModalStatus(null)}
         />

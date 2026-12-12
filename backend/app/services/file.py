@@ -25,7 +25,7 @@ from botocore.client import Config
 from botocore.exceptions import ClientError
 from fastapi import HTTPException
 from sqlalchemy import func
-from sqlalchemy.orm import Session, selectinload
+from sqlalchemy.orm import Session, load_only, selectinload
 from starlette.responses import StreamingResponse
 
 logger = logging.getLogger(__name__)
@@ -96,6 +96,7 @@ def _get_rustfs_object(
             RustfsObjectDB.object_key == object_key,
             RustfsObjectDB.bucket == bucket,
         )
+        .options(load_only(RustfsObjectDB.id))
         .first()
     )
 
@@ -126,7 +127,12 @@ def _delete_rustfs_object_if_orphan(db: Session, rustfs_object: RustfsObjectDB) 
 
 
 def _get_or_create_student(db: Session, fullname: str) -> StudentDB:
-    student = db.query(StudentDB).filter(StudentDB.fullname == fullname).first()
+    student = (
+        db.query(StudentDB)
+        .filter(StudentDB.fullname == fullname)
+        .options(load_only(StudentDB.id))
+        .first()
+    )
     if student is None:
         student = StudentDB(fullname=fullname)
         db.add(student)
@@ -303,11 +309,15 @@ def fetch_zip_by_id(db: Session, zip_id: int) -> ZipDB:
     zip_record = (
         db.query(ZipDB)
         .options(
-            selectinload(ZipDB.files).selectinload(FileDB.students),
+            selectinload(ZipDB.files)
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
             selectinload(ZipDB.files)
             .selectinload(FileDB.rustfs_object)
+            .defer(RustfsObjectDB.feature_set)
             .selectinload(RustfsObjectDB.files)
-            .selectinload(FileDB.students),
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
         )
         .filter(ZipDB.id == zip_id)
         .first()
@@ -353,10 +363,12 @@ def fetch_files(db: Session) -> list[FileDB]:
     query = (
         db.query(FileDB)
         .options(
-            selectinload(FileDB.students),
+            selectinload(FileDB.students).load_only(StudentDB.fullname),
             selectinload(FileDB.rustfs_object)
+            .defer(RustfsObjectDB.feature_set)
             .selectinload(RustfsObjectDB.files)
-            .selectinload(FileDB.students),
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
         )
         .order_by(FileDB.id.desc())
     )
@@ -370,10 +382,12 @@ def fetch_files_duplicate_hash_and_different_extensions(db: Session) -> list[Fil
     files = (
         db.query(FileDB)
         .options(
-            selectinload(FileDB.students),
+            selectinload(FileDB.students).load_only(StudentDB.fullname),
             selectinload(FileDB.rustfs_object)
+            .defer(RustfsObjectDB.feature_set)
             .selectinload(RustfsObjectDB.files)
-            .selectinload(FileDB.students),
+            .selectinload(FileDB.students)
+            .load_only(StudentDB.fullname),
         )
         .order_by(FileDB.rustfs_object_id)
         .all()

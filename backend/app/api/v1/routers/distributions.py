@@ -84,8 +84,25 @@ class DistributionResponse(BaseModel):
         return mask_person_names(value)
 
 
+class DistributionListItemResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    name: str
+    status: DistributionStatus
+    student_count: int = Field(validation_alias="selected_student_ids")
+    project_count: int = Field(validation_alias="selected_project_ids")
+    teacher_count: int = Field(validation_alias="selected_teacher_ids")
+    updated_at: datetime
+
+    @field_validator("student_count", "project_count", "teacher_count", mode="before")
+    @classmethod
+    def count_ids(cls, value: list[int] | None) -> int:
+        return len(value or [])
+
+
 class DistributionListResponse(BaseModel):
-    data: list[DistributionResponse]
+    data: list[DistributionListItemResponse]
 
 
 class MessageResponse(BaseModel):
@@ -122,7 +139,7 @@ async def get_distributions(
     )
     return DistributionListResponse(
         data=[
-            DistributionResponse.model_validate(distribution)
+            DistributionListItemResponse.model_validate(distribution)
             for distribution in distributions
         ]
     )

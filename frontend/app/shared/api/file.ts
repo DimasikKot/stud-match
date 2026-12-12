@@ -7,11 +7,14 @@ export interface FileResponse {
   name: string;
   size: number;
   status: (typeof RustfsObjectStatus)[keyof typeof RustfsObjectStatus];
-  feature_set: Record<string, unknown> | null;
-  model_version: string | null;
   zip_id: number;
   student_fullname: string | null;
   other_student_fullnames: string[];
+}
+
+export interface FileFeaturesResponse {
+  feature_set: Record<string, unknown> | null;
+  model_version: string | null;
 }
 
 export interface MessageResponse {
@@ -92,6 +95,20 @@ export const uploadFiles = async (
 export const fetchFiles = async (): Promise<{ data: FileResponse[] }> => {
   try {
     const { data } = await api.get<{ data: FileResponse[] }>("/files/");
+    return data;
+  } catch (error) {
+    errorValidate(error);
+    throw error;
+  }
+};
+
+export const fetchFileFeatures = async (
+  fileId: number,
+): Promise<FileFeaturesResponse> => {
+  try {
+    const { data } = await api.get<FileFeaturesResponse>(
+      `/files/${fileId}/features`,
+    );
     return data;
   } catch (error) {
     errorValidate(error);

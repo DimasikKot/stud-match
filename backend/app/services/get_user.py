@@ -4,7 +4,7 @@ from app.services.auth import decode_access_token
 from fastapi import Depends, HTTPException, Security, status
 from fastapi.security import APIKeyCookie
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 access_cookie_scheme = APIKeyCookie(
     name="access_token",
@@ -38,7 +38,21 @@ def get_current_user(
             detail="Invalid or expired access token",
         )
 
-    user = db.query(UserDB).filter(UserDB.id == int(payload["sub"])).first()
+    user = (
+        db.query(UserDB)
+        .filter(UserDB.id == int(payload["sub"]))
+        .options(
+            load_only(
+                UserDB.id,
+                UserDB.fullname,
+                UserDB.email,
+                UserDB.role,
+                UserDB.skills_set,
+                UserDB.model_version,
+            )
+        )
+        .first()
+    )
     if not user:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -57,7 +71,21 @@ def get_optional_user(
     if not payload:
         return None
     try:
-        return db.query(UserDB).filter(UserDB.id == int(payload["sub"])).first()
+        return (
+            db.query(UserDB)
+            .filter(UserDB.id == int(payload["sub"]))
+            .options(
+                load_only(
+                    UserDB.id,
+                    UserDB.fullname,
+                    UserDB.email,
+                    UserDB.role,
+                    UserDB.skills_set,
+                    UserDB.model_version,
+                )
+            )
+            .first()
+        )
     except SQLAlchemyError:
         # БД недоступна - считаем запрос анонимным (например, для /healths)
         db.rollback()

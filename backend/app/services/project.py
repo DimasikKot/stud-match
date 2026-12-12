@@ -2,13 +2,18 @@ from typing import Any, Literal
 
 from app.core.db import ProjectDB, UserDB
 from fastapi import HTTPException, status
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, load_only
 
 
 def is_owner_of_project(project_id: int, user_id: int, db: Session) -> None:
     """Проверяет, является ли пользователь владельцем проекта"""
 
-    project_db = db.query(ProjectDB).filter(ProjectDB.id == project_id).first()
+    project_db = (
+        db.query(ProjectDB)
+        .filter(ProjectDB.id == project_id)
+        .options(load_only(ProjectDB.user_id))
+        .first()
+    )
 
     if project_db is None:
         raise HTTPException(status_code=404, detail=f"Проект {project_id} не найден")
@@ -61,8 +66,8 @@ def create_project(
         skills_set=skills_set if skills_set is not None else {},
     )
 
-    user = db.query(UserDB).filter(UserDB.id == user_id).first()
-    if user is None:
+    user_exists = db.query(UserDB.id).filter(UserDB.id == user_id).first() is not None
+    if not user_exists:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
@@ -83,7 +88,19 @@ def fetch_projects_by_user_id(
 ) -> list[ProjectDB]:
     """Получение списка проектов пользователя по его id"""
 
-    projects_db = db.query(ProjectDB).filter(ProjectDB.user_id == user_id)
+    projects_db = (
+        db.query(ProjectDB)
+        .filter(ProjectDB.user_id == user_id)
+        .options(
+            load_only(
+                ProjectDB.id,
+                ProjectDB.name,
+                ProjectDB.description,
+                ProjectDB.skills_set,
+                ProjectDB.updated_at,
+            )
+        )
+    )
 
     if search is not None:
         projects_db = projects_db.filter(ProjectDB.name.ilike(f"%{search}%"))

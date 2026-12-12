@@ -26,8 +26,6 @@ class FileResponse(BaseModel):
     name: str
     size: int
     status: str
-    feature_set: dict
-    model_version: str
     zip_id: int
     student_fullname: str | None = None
     other_student_fullnames: list[str] = []
@@ -57,8 +55,6 @@ def _file_response(file_db: FileDB) -> FileResponse:
         name=display_filename(file_db.name),
         size=rustfs_object.size,
         status=rustfs_object.status.value,
-        feature_set=rustfs_object.feature_set,
-        model_version=rustfs_object.model_version,
         zip_id=file_db.zip_id,
         student_fullname=file_db.student_fullname,
         other_student_fullnames=file_db.other_student_fullnames,
@@ -79,6 +75,29 @@ def list_files(db: Session = Depends(get_db)):
 def list_files_by_hash(db: Session = Depends(get_db)):
     files = file.fetch_files_duplicate_hash_and_different_extensions(db)
     return FileListResponse(data=[_file_response(file) for file in files])
+
+
+class FileFeaturesResponse(BaseModel):
+    feature_set: dict | None = None
+    model_version: str | None = None
+
+
+@router.get(
+    "/{file_id}/features",
+    response_model=FileFeaturesResponse,
+    dependencies=[Depends(require_admin)],
+)
+def get_file_features(
+    file_id: int,
+    db: Session = Depends(get_db),
+):
+    """Отдаёт признаки файла, запрашиваются лениво при наведении на tooltip."""
+    file_db = file.fetch_file_by_id(db, file_id)
+    rustfs_object = file_db.rustfs_object
+    return FileFeaturesResponse(
+        feature_set=rustfs_object.feature_set,
+        model_version=rustfs_object.model_version,
+    )
 
 
 @router.get("/{file_id}/view")
