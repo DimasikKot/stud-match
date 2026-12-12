@@ -2,6 +2,11 @@ from typing import Any
 
 from app.core.database import get_db
 from app.services.get_user import get_current_user, require_admin
+from app.services.masking import (
+    display_filename,
+    display_person_name,
+    display_person_names,
+)
 from app.services.student import (
     SortType,
     create_student_in_db,
@@ -44,6 +49,10 @@ class CreateStudentResponse(BaseModel):
     skills_set: dict[str, Any]
     model_version: str
 
+    @field_validator("fullname")
+    def mask_fullname(cls, value):
+        return display_person_name(value)
+
 
 @router.post(
     "/", response_model=CreateStudentResponse, dependencies=[Depends(require_admin)]
@@ -62,6 +71,10 @@ class GetListStudentResponse(BaseModel):
     id: int
     fullname: str
     skills_set: dict[str, Any]
+
+    @field_validator("fullname")
+    def mask_fullname(cls, value):
+        return display_person_name(value)
 
 
 class GetListStudentsResponse(BaseModel):
@@ -115,6 +128,10 @@ class StudentFileResponse(BaseModel):
     feature_set: dict[str, Any]
     other_student_fullnames: list[str] = []
 
+    @field_validator("other_student_fullnames")
+    def mask_other_fullnames(cls, value):
+        return display_person_names(value)
+
 
 class GetStudentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True, protected_namespaces=())
@@ -124,6 +141,10 @@ class GetStudentResponse(BaseModel):
     skills_set: dict[str, Any]
     model_version: str
     files: list[StudentFileResponse] = []
+
+    @field_validator("fullname")
+    def mask_fullname(cls, value):
+        return display_person_name(value)
 
 
 @router.get(
@@ -141,7 +162,7 @@ async def get_student(
     files = [
         StudentFileResponse(
             id=file_db.id,
-            name=file_db.name,
+            name=display_filename(file_db.name),
             size=file_db.rustfs_object.size,
             status=file_db.rustfs_object.status.value,
             zip_id=file_db.zip_id,

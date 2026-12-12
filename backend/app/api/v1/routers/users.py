@@ -4,6 +4,7 @@ from app.core.db import UserDB
 from app.services import user as user_service
 from app.services.get_redis import get_redis
 from app.services.get_user import get_current_user, refresh_cookie_scheme, require_admin
+from app.services.masking import display_person_name
 from fastapi import (
     APIRouter,
     Depends,
@@ -11,7 +12,7 @@ from fastapi import (
     Security,
     status,
 )
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 from redis import Redis
@@ -39,6 +40,10 @@ class UserResponse(BaseModel):
     role: str
     skills_set: dict
     model_version: str
+
+    @field_validator("fullname")
+    def mask_fullname(cls, value):
+        return display_person_name(value)
 
 
 class UpdateUserRequest(BaseModel):

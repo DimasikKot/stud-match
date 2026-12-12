@@ -6,6 +6,7 @@ from app.core.database import get_db
 from app.core.db import DistributionStatus, UserDB
 from app.services import distribution as distribution_service
 from app.services.get_user import get_current_user
+from app.services.masking import mask_person_names
 from app.services.worker_auth import require_worker_token
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, field_validator
@@ -77,6 +78,10 @@ class DistributionResponse(BaseModel):
     result_set: dict[str, Any] | list[Any]
     model_version: str
     updated_at: datetime
+
+    @field_validator("result_set")
+    def mask_result_names(cls, value):
+        return mask_person_names(value)
 
 
 class DistributionListResponse(BaseModel):

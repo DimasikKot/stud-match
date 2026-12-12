@@ -2,11 +2,16 @@ from app.core.database import get_db
 from app.core.db import FileDB
 from app.services import file
 from app.services.get_user import require_admin
+from app.services.masking import (
+    display_filename,
+    display_person_name,
+    display_person_names,
+)
 from fastapi import (
     APIRouter,
     Depends,
 )
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 from sqlalchemy.orm import Session
 
 router: APIRouter = APIRouter(
@@ -27,6 +32,14 @@ class FileResponse(BaseModel):
     student_fullname: str | None = None
     other_student_fullnames: list[str] = []
 
+    @field_validator("student_fullname")
+    def mask_student_fullname(cls, value):
+        return display_person_name(value)
+
+    @field_validator("other_student_fullnames")
+    def mask_other_fullnames(cls, value):
+        return display_person_names(value)
+
 
 class FileListResponse(BaseModel):
     data: list[FileResponse]
@@ -41,7 +54,7 @@ def _file_response(file_db: FileDB) -> FileResponse:
     rustfs_object = file_db.rustfs_object
     return FileResponse(
         id=file_db.id,
-        name=file_db.name,
+        name=display_filename(file_db.name),
         size=rustfs_object.size,
         status=rustfs_object.status.value,
         feature_set=rustfs_object.feature_set,

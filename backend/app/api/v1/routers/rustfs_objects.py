@@ -7,9 +7,10 @@ from app.core.database import get_db
 from app.core.db import FileStatus, RustfsObjectDB
 from app.services import rustfs_object
 from app.services.get_user import require_admin
+from app.services.masking import display_filename, display_person_names
 from app.services.worker_auth import require_worker_token
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 from pydantic.config import ConfigDict
 from sqlalchemy.orm import Session
 
@@ -33,6 +34,10 @@ class RustfsObjectListResponse(BaseModel):
     model_version: str
     updated_at: str
     student_fullnames: list[str] = []
+
+    @field_validator("student_fullnames")
+    def mask_student_fullnames(cls, value):
+        return display_person_names(value)
 
 
 class RustfsObjectListResponseData(BaseModel):
@@ -58,7 +63,7 @@ async def get_rustfs_objects(
                 object_key=rustfs_object.object_key,
                 extension=rustfs_object.extension,
                 size=rustfs_object.size,
-                filename=rustfs_object.filename,
+                filename=display_filename(rustfs_object.filename),
                 status=rustfs_object.status,
                 feature_set=rustfs_object.feature_set,
                 model_version=rustfs_object.model_version,
