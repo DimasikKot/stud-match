@@ -6,6 +6,7 @@ import { IconUI } from "@/shared/components/UI/IconUI";
 import { TooltipUI } from "@/shared/components/UI/TooltipUI";
 import type { RustfsObjectResponse } from "@/shared/api/rustfsObjects";
 import { formatSize } from "@/shared/utils/size";
+import { fileTypeColor } from "@/shared/utils/fileTypeColor";
 
 export const RustfsObjectCard = ({
   file,
@@ -24,8 +25,8 @@ export const RustfsObjectCard = ({
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
-        transition-all duration-200 cursor-pointer 
-        bg-white border border-gray-300
+        transition-all duration-200 cursor-pointer
+        ${fileTypeColor(file.filename)}
         ${customClassName}
       `;
 

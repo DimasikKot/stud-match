@@ -333,13 +333,24 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
     return typeof value === "number" ? [{ skill, value }] : [];
   });
 
+  const coveredSkills = new Set(
+    variants
+      .flatMap((variant) => variant.students ?? [])
+      .flatMap((student) => Object.keys(student.skills ?? {})),
+  );
+
   return (
     <div className="border border-gray-300">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-300 bg-gray-50 px-3 py-2">
         <TextUI variant="normal">{projectLabel(project)}</TextUI>
         <TextUI variant="desc">
-          Навыков: {skillColumns.length}
-          {typeof project.error === "number" && ` · Ошибка: ${project.error}`}
+          Навыков:{" "}
+          {
+            requiredSkills.filter(({ skill }) => coveredSkills.has(skill))
+              .length
+          }
+          /{requiredSkills.length}
+          {typeof project.error === "number" && ` - Ошибка: ${project.error}`}
         </TextUI>
       </div>
 
@@ -352,7 +363,11 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
             <span
               key={skill}
               title={`${skill}: ${formatSkillValue(value)}`}
-              className="border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
+              className={
+                coveredSkills.has(skill)
+                  ? "border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
+                  : "border border-red-200 bg-red-50 px-1 py-0.5 text-xs text-red-900"
+              }
             >
               {truncateSkillName(skill)}: {formatSkillValue(value)}
             </span>

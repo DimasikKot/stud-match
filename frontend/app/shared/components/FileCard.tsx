@@ -6,6 +6,7 @@ import { IconUI } from "./UI/IconUI";
 import { TooltipUI } from "./UI/TooltipUI";
 import type { FileResponse } from "@/shared/api/file";
 import { formatSize } from "../utils/size";
+import { fileTypeColor } from "../utils/fileTypeColor";
 
 export const FileCard = ({
   file,
@@ -26,8 +27,8 @@ export const FileCard = ({
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
-        transition-all duration-200 cursor-pointer 
-        bg-white border border-gray-300
+        transition-all duration-200 cursor-pointer
+        ${fileTypeColor(file.name)}
         ${customClassName}
       `;
 
