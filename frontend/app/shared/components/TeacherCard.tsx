@@ -13,6 +13,7 @@ export const TeacherCard = ({
   isAdmin,
   isFirstAdmin,
   isSaving,
+  onClick,
   onEdit,
   onDelete,
 }: {
@@ -20,11 +21,16 @@ export const TeacherCard = ({
   isAdmin: boolean;
   isFirstAdmin: boolean;
   isSaving: boolean;
+  onClick: () => void;
   onEdit: (user: UserResponse) => void;
   onDelete: (user: UserResponse) => void;
 }) => {
   return (
-    <div className="bg-white border border-gray-300 p-4">
+    <div
+      onClick={onClick}
+      className="bg-white border border-gray-300 p-4 cursor-pointer
+        transition-all duration-200 hover:border-gray-400 hover:shadow-md"
+    >
       <TextUI variant="normal" title={user.fullname}>
         <span className="line-clamp-1">{user.fullname}</span>
       </TextUI>
@@ -44,23 +50,25 @@ export const TeacherCard = ({
           .join(", ") || "не указаны"}
       </TextUI>
 
-      {isAdmin && (
-        <div className="flex justify-between gap-2 mt-2">
-          <ButtonUI variant="link" onClick={() => onEdit(user)}>
-            Изменить
-          </ButtonUI>
-
-          {!isFirstAdmin && (
-            <ButtonUI
-              variant="link"
-              onClick={() => onDelete(user)}
-              disabled={isSaving}
-            >
-              Удалить
+      <div className="flex justify-between gap-2 mt-2">
+        {isAdmin && (
+          <>
+            <ButtonUI variant="link" onClick={() => onEdit(user)}>
+              Изменить
             </ButtonUI>
-          )}
-        </div>
-      )}
+
+            {!isFirstAdmin && (
+              <ButtonUI
+                variant="link"
+                onClick={() => onDelete(user)}
+                disabled={isSaving}
+              >
+                Удалить
+              </ButtonUI>
+            )}
+          </>
+        )}
+      </div>
     </div>
   );
 };

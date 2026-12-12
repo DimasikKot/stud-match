@@ -24,6 +24,7 @@ import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
+import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { TooltipUI } from "@/shared/components/UI/TooltipUI";
 
@@ -247,6 +248,12 @@ export default function Distributions() {
     editingDistribution?.selected_teacher_ids ?? [],
   );
 
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingDistribution(null);
+    setForm(emptyForm);
+  };
+
   const openCreateForm = () => {
     setEditingDistribution(null);
     setForm({
@@ -360,9 +367,7 @@ export default function Distributions() {
         toast.success("Распределение создано");
       }
 
-      setEditingDistribution(null);
-      setForm(emptyForm);
-      setShowForm(false);
+      closeForm();
     } catch {
       return;
     } finally {
@@ -423,13 +428,15 @@ export default function Distributions() {
       </div>
 
       {showForm && (
-        <div className="bg-white border border-gray-300 p-4 mb-6">
-          <TextUI variant="subtitle" className="mb-3">
-            {editingDistribution
+        <ModalUI
+          title={
+            editingDistribution
               ? "Редактирование распределения"
-              : "Новое распределение"}
-          </TextUI>
-
+              : "Новое распределение"
+          }
+          onClose={closeForm}
+          className="max-w-6xl max-h-[90vh]"
+        >
           <div className="flex flex-col gap-4 w-full">
             <div>
               <TextUI variant="label">Название</TextUI>
@@ -537,18 +544,14 @@ export default function Distributions() {
               </ButtonUI>
               <ButtonUI
                 variant="secondary"
-                onClick={() => {
-                  setShowForm(false);
-                  setEditingDistribution(null);
-                  setForm(emptyForm);
-                }}
+                onClick={closeForm}
                 className="flex-1"
               >
                 Отмена
               </ButtonUI>
             </div>
           </div>
-        </div>
+        </ModalUI>
       )}
 
       {isLoading ? (

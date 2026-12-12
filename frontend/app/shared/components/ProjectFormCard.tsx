@@ -87,12 +87,8 @@ export const ProjectFormCard = ({
   };
 
   return (
-    <div className="bg-white border border-gray-300 p-4 mb-6">
-      <TextUI variant="subtitle" className="mb-3">
-        {project ? "Редактирование проекта" : "Новый проект"}
-      </TextUI>
-
-      <div className="flex flex-col gap-3 max-w-xl">
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-3">
         <InputUI
           value={form.name}
           onChange={(event) =>

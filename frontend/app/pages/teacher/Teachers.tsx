@@ -12,12 +12,14 @@ import {
 } from "@/shared/api/users";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { TeacherCard } from "@/shared/components/TeacherCard";
+import { TeacherDetailsModal } from "@/shared/components/TeacherDetailsModal";
 import {
   TeacherEditCard,
   type TeacherEditPayload,
 } from "@/shared/components/TeacherEditCard";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
+import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
 const emptyTeacherForm = {
@@ -38,6 +40,7 @@ export default function Teachers() {
   const [isSaving, setIsSaving] = useState(false);
 
   const [editingUser, setEditingUser] = useState<UserResponse | null>(null);
+  const [viewingUser, setViewingUser] = useState<UserResponse | null>(null);
 
   const loadSkills = () =>
     fetchSkills()
@@ -132,21 +135,24 @@ export default function Teachers() {
         {isAdmin && (
           <ButtonUI
             variant="secondary"
-            onClick={() => setShowCreateForm((prev) => !prev)}
+            onClick={() => setShowCreateForm(true)}
             className="w-fit"
           >
-            {showCreateForm ? "Скрыть форму" : "Добавить преподавателя"}
+            Добавить преподавателя
           </ButtonUI>
         )}
       </div>
 
       {isAdmin && showCreateForm && (
-        <div className="bg-white border border-gray-300 p-4 mb-6">
-          <TextUI variant="subtitle" className="mb-3">
-            Новый преподаватель
-          </TextUI>
-
-          <div className="flex flex-col gap-3 max-w-md">
+        <ModalUI
+          title="Новый преподаватель"
+          onClose={() => {
+            setShowCreateForm(false);
+            setTeacherForm(emptyTeacherForm);
+          }}
+          className="max-w-md"
+        >
+          <div className="flex flex-col gap-3">
             <InputUI
               value={teacherForm.fullname}
               onChange={(event) =>
@@ -187,7 +193,7 @@ export default function Teachers() {
               {isSaving ? "Создание..." : "Создать"}
             </ButtonUI>
           </div>
-        </div>
+        </ModalUI>
       )}
 
       {isLoading ? (
@@ -206,30 +212,44 @@ export default function Teachers() {
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          {users.map((user) =>
-            editingUser?.id === user.id ? (
-              <TeacherEditCard
-                key={user.id}
-                user={user}
-                skills={skills}
-                isSaving={isSaving}
-                isFirstAdmin={user.id === firstAdminId}
-                onSave={handleSaveEdit}
-                onCancel={() => setEditingUser(null)}
-              />
-            ) : (
-              <TeacherCard
-                key={user.id}
-                user={user}
-                isAdmin={isAdmin}
-                isFirstAdmin={user.id === firstAdminId}
-                isSaving={isSaving}
-                onEdit={startEdit}
-                onDelete={handleDeleteUser}
-              />
-            ),
-          )}
+          {users.map((user) => (
+            <TeacherCard
+              key={user.id}
+              user={user}
+              isAdmin={isAdmin}
+              isFirstAdmin={user.id === firstAdminId}
+              isSaving={isSaving}
+              onClick={() => setViewingUser(user)}
+              onEdit={startEdit}
+              onDelete={handleDeleteUser}
+            />
+          ))}
         </div>
+      )}
+
+      {editingUser && (
+        <ModalUI
+          title="Редактирование преподавателя"
+          subtitle={editingUser.fullname}
+          onClose={() => setEditingUser(null)}
+          className="max-w-2xl"
+        >
+          <TeacherEditCard
+            user={editingUser}
+            skills={skills}
+            isSaving={isSaving}
+            isFirstAdmin={editingUser.id === firstAdminId}
+            onSave={handleSaveEdit}
+            onCancel={() => setEditingUser(null)}
+          />
+        </ModalUI>
+      )}
+
+      {viewingUser && (
+        <TeacherDetailsModal
+          user={viewingUser}
+          onClose={() => setViewingUser(null)}
+        />
       )}
     </PageLayout>
   );

@@ -5,17 +5,23 @@ import { TextUI } from "./UI/TextUI";
 
 export const ProjectCard = ({
   project,
+  onClick,
   onEdit,
   onDelete,
 }: {
   project: ProjectResponse;
+  onClick: () => void;
   onEdit: (project: ProjectResponse) => void;
   onDelete: (projectId: number) => void;
 }) => {
   const skills = Object.entries(skillsSetToLevels(project.skills_set));
 
   return (
-    <div className="bg-white border border-gray-300 p-4">
+    <div
+      onClick={onClick}
+      className="bg-white border border-gray-300 p-4 cursor-pointer
+        transition-all duration-200 hover:border-gray-400 hover:shadow-md"
+    >
       <TextUI variant="normal" title={project.name}>
         <span className="line-clamp-1">{project.name}</span>
       </TextUI>

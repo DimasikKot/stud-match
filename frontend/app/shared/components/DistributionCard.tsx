@@ -55,7 +55,11 @@ export const DistributionCard = ({
   onRun: (distribution: DistributionResponse) => void;
 }) => {
   return (
-    <div className="bg-white border border-gray-300 p-4">
+    <div
+      onClick={() => onView(distribution)}
+      className="bg-white border border-gray-300 p-4 cursor-pointer
+        transition-all duration-200 hover:border-gray-400 hover:shadow-md"
+    >
       <div className="flex items-start justify-between gap-3">
         <TextUI variant="normal" title={distribution.name}>
           <span className="line-clamp-2">{distribution.name}</span>
@@ -86,10 +90,6 @@ export const DistributionCard = ({
         <div className="flex justify-between gap-2 w-full">
           <ButtonUI variant="link" onClick={() => onEdit(distribution)}>
             Изменить
-          </ButtonUI>
-
-          <ButtonUI variant="link" onClick={() => onView(distribution)}>
-            Просмотр
           </ButtonUI>
 
           <ButtonUI

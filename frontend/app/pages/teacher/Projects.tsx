@@ -14,8 +14,10 @@ import {
 } from "@/shared/api/projects";
 import { PageLayout } from "@/shared/components/Layouts/PageLayout";
 import { ProjectCard } from "@/shared/components/ProjectCard";
+import { ProjectDetailsModal } from "@/shared/components/ProjectDetailsModal";
 import { ProjectFormCard } from "@/shared/components/ProjectFormCard";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
+import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
 
 export function Projects() {
@@ -28,6 +30,12 @@ export function Projects() {
   const [editingProject, setEditingProject] =
     useState<ProjectDetailResponse | null>(null);
   const [isSaving, setIsSaving] = useState(false);
+
+  const [viewingProjectId, setViewingProjectId] = useState<number | null>(null);
+  const [viewingProject, setViewingProject] =
+    useState<ProjectDetailResponse | null>(null);
+  const [isViewLoading, setIsViewLoading] = useState(false);
+  const [hasViewError, setHasViewError] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -45,6 +53,11 @@ export function Projects() {
       .then((response) => setProjects(response.data))
       .catch(() => setHasError(true));
 
+  const closeForm = () => {
+    setShowForm(false);
+    setEditingProject(null);
+  };
+
   const openCreateForm = () => {
     setEditingProject(null);
     setShowForm(true);
@@ -60,6 +73,20 @@ export function Projects() {
     }
   };
 
+  const openViewForm = async (project: ProjectResponse) => {
+    setViewingProjectId(project.id);
+    setViewingProject(null);
+    setHasViewError(false);
+    setIsViewLoading(true);
+    try {
+      setViewingProject(await fetchProject(project.id));
+    } catch {
+      setHasViewError(true);
+    } finally {
+      setIsViewLoading(false);
+    }
+  };
+
   const handleSave = async (payload: ProjectRequest) => {
     setIsSaving(true);
     try {
@@ -70,8 +97,7 @@ export function Projects() {
         await createProject(payload);
         toast.success("Проект создан");
       }
-      setEditingProject(null);
-      setShowForm(false);
+      closeForm();
       await reloadProjects();
     } catch {
       // Ошибка уже показана через errorValidate
@@ -99,17 +125,20 @@ export function Projects() {
       </div>
 
       {showForm && (
-        <ProjectFormCard
-          key={editingProject?.id ?? "new"}
-          project={editingProject}
-          skills={skills}
-          isSaving={isSaving}
-          onSave={handleSave}
-          onCancel={() => {
-            setShowForm(false);
-            setEditingProject(null);
-          }}
-        />
+        <ModalUI
+          title={editingProject ? "Редактирование проекта" : "Новый проект"}
+          onClose={closeForm}
+          className="max-w-2xl"
+        >
+          <ProjectFormCard
+            key={editingProject?.id ?? "new"}
+            project={editingProject}
+            skills={skills}
+            isSaving={isSaving}
+            onSave={handleSave}
+            onCancel={closeForm}
+          />
+        </ModalUI>
       )}
 
       {isLoading ? (
@@ -130,11 +159,25 @@ export function Projects() {
             <ProjectCard
               key={project.id}
               project={project}
+              onClick={() => openViewForm(project)}
               onEdit={openEditForm}
               onDelete={handleDelete}
             />
           ))}
         </div>
+      )}
+
+      {viewingProjectId !== null && (
+        <ProjectDetailsModal
+          project={viewingProject}
+          isLoading={isViewLoading}
+          hasError={hasViewError}
+          onClose={() => {
+            setViewingProjectId(null);
+            setViewingProject(null);
+            setHasViewError(false);
+          }}
+        />
       )}
     </PageLayout>
   );

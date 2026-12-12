@@ -6,7 +6,6 @@ import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 import { SkillsPicker } from "./SkillsPicker";
 import { ButtonUI } from "./UI/ButtonUI";
 import { InputUI } from "./UI/InputUI";
-import { TextUI } from "./UI/TextUI";
 
 const ROLE_LABELS: Record<string, string> = {
   admin: "Администратор",
@@ -43,9 +42,7 @@ export const TeacherEditCard = ({
   });
 
   return (
-    <div className="bg-white border border-gray-300 p-4 flex flex-col gap-3">
-      <TextUI variant="subtitle">Редактирование</TextUI>
-
+    <div className="flex flex-col gap-3">
       <InputUI
         value={form.fullname}
         onChange={(event) =>
