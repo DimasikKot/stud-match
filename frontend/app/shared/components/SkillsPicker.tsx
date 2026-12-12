@@ -21,10 +21,8 @@ export const SkillsPicker = ({
   const [isOpen, setIsOpen] = useState(false);
   const [skills, setSkills] = useState<SkillResponse[]>([]);
   const [isSkillsLoading, setIsSkillsLoading] = useState(false);
-  const [dropUp, setDropUp] = useState(false);
   const skillsRequestedRef = useRef(false);
   const blurTimeout = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wrapperRef = useRef<HTMLDivElement>(null);
 
   const ensureSkills = () => {
     if (skillsRequestedRef.current) return;
@@ -65,15 +63,11 @@ export const SkillsPicker = ({
   };
 
   const openPicker = () => {
-    const rect = wrapperRef.current?.getBoundingClientRect();
-    if (rect) {
-      setDropUp(window.innerHeight - rect.bottom < 260);
-    }
     setIsOpen(true);
   };
 
   return (
-    <div className="relative" ref={wrapperRef}>
+    <div className="relative">
       <div
         onFocus={() => {
           ensureSkills();
@@ -101,8 +95,8 @@ export const SkillsPicker = ({
 
       {isOpen && (suggestions.length > 0 || isSkillsLoading) && (
         <div
-          className={`absolute z-20 w-full border border-gray-300 bg-white shadow-lg
-            max-h-48 overflow-y-auto ${dropUp ? "bottom-full mb-1" : "top-full mt-1"}`}
+          className="absolute z-20 mt-1 w-full border border-gray-300 bg-white shadow-lg
+            max-h-48 overflow-y-auto"
         >
           {isSkillsLoading && suggestions.length === 0 && (
             <div className="px-3 py-1.5">
