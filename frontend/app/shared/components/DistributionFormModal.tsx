@@ -24,6 +24,7 @@ import {
 } from "@/shared/api/distributions";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
+import { IconUI } from "@/shared/components/UI/IconUI";
 import { InputUI } from "@/shared/components/UI/InputUI";
 import { ModalUI } from "@/shared/components/UI/ModalUI";
 import { TextUI } from "@/shared/components/UI/TextUI";
@@ -333,6 +334,29 @@ export const DistributionFormModal = ({
     }
   }
 
+  const unbindAllFromTeacher = (teacherId: number) => {
+    const projectIds = (projectsByTeacher.get(teacherId) ?? []).map(
+      (option) => option.id,
+    );
+    setForm((prev) => {
+      const boundProjectTeachers = { ...prev.boundProjectTeachers };
+      const movedIds = new Set(projectIds);
+      for (const projectId of projectIds) {
+        delete boundProjectTeachers[projectId];
+      }
+      return {
+        ...prev,
+        boundProjectTeachers,
+        unboundProjectIds: [
+          ...new Set([
+            ...prev.unboundProjectIds.filter((id) => !movedIds.has(id)),
+            ...projectIds,
+          ]),
+        ],
+      };
+    });
+  };
+
   const handleProjectDrop = (
     event: DragEvent<HTMLElement>,
     teacherId: number | null,
@@ -361,10 +385,11 @@ export const DistributionFormModal = ({
     <div
       key={option.id}
       {...dragProps(option.id)}
-      className={`border border-gray-300 px-2 py-1 cursor-grab select-none ${
+      className={`flex items-center gap-1 border border-gray-300 rounded px-2 py-1 bg-white cursor-grab select-none hover:border-blue-400 ${
         option.hasEmptyProfile || option.isMissing ? "text-red-600" : ""
       }`}
     >
+      <IconUI name="folder" size="16px" className="text-gray-500" />
       <TextUI variant="desc">{option.label}</TextUI>
     </div>
   );
@@ -512,7 +537,10 @@ export const DistributionFormModal = ({
         </div>
 
         <div>
-          <TextUI variant="label">Привязка проектов к преподавателям</TextUI>
+          <div className="flex items-center gap-2">
+            <IconUI name="person" size="20px" className="text-gray-600" />
+            <TextUI variant="label">Привязка проектов к преподавателям</TextUI>
+          </div>
           <TextUI variant="desc">
             Перетащите проект на преподавателя, чтобы закрепить его за ним, или
             в зону непривязанных, чтобы преподаватель подбирался автоматически
@@ -528,12 +556,30 @@ export const DistributionFormModal = ({
                 return (
                   <div
                     key={teacher.id}
-                    className="border border-gray-300 flex-1 min-w-48"
+                    className="border border-gray-300 flex-1 min-w-48 bg-white"
                     onDragOver={(event) => event.preventDefault()}
                     onDrop={(event) => handleProjectDrop(event, teacher.id)}
                   >
-                    <div className="px-3 py-2 border-b border-gray-300">
-                      <TextUI variant="label">{teacher.label}</TextUI>
+                    <div className="px-3 py-2 border-b border-gray-300 bg-gray-100 flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 min-w-0">
+                        <IconUI
+                          name="account_circle"
+                          size="20px"
+                          className="text-blue-700"
+                        />
+                        <TextUI variant="label" className="truncate">
+                          {teacher.label}
+                        </TextUI>
+                      </div>
+                      <ButtonUI
+                        variant="icon"
+                        disabled={teacherProjects.length === 0}
+                        title="Отвязать все проекты"
+                        tooltip="Отвязать все проекты"
+                        onClick={() => unbindAllFromTeacher(teacher.id)}
+                      >
+                        <IconUI name="link_off" size="24px" />
+                      </ButtonUI>
                     </div>
                     <div className="p-2 flex flex-col gap-1 min-h-16">
                       {teacherProjects.length === 0 ? (
@@ -552,7 +598,12 @@ export const DistributionFormModal = ({
             onDragOver={(event) => event.preventDefault()}
             onDrop={(event) => handleProjectDrop(event, null)}
           >
-            <div className="px-3 py-2 border-b border-gray-300">
+            <div className="px-3 py-2 border-b border-gray-300 bg-gray-50 flex items-center gap-1">
+              <IconUI
+                name="help_outline"
+                size="20px"
+                className="text-gray-500"
+              />
               <TextUI variant="label">
                 Непривязанные проекты ({unboundProjectOptions.length})
               </TextUI>
