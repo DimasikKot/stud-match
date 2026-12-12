@@ -3,7 +3,7 @@ import toast from "react-hot-toast";
 import { TextUI } from "@/shared/components/UI/TextUI";
 import { ButtonUI } from "./UI/ButtonUI";
 import { IconUI } from "./UI/IconUI";
-// import { TooltipUI } from "./UI/TooltipUI";
+import { TooltipUI } from "./UI/TooltipUI";
 import type { FileResponse } from "@/shared/api/file";
 import { formatSize } from "../utils/size";
 import { fileTypeColor } from "../utils/fileTypeColor";
@@ -28,7 +28,7 @@ export const FileCard = ({
   onDeleteClick?: React.MouseEventHandler<HTMLButtonElement>;
   className?: string;
 }) => {
-  // const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
+  const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
   const studentNames = (file.other_student_fullnames ?? []).filter(Boolean);
 
   const className = `
@@ -104,13 +104,13 @@ export const FileCard = ({
         </TextUI>
       )}
 
-      {/* {featuresText && featuresText !== "{}" && (
+      {featuresText && featuresText !== "{}" && (
         <TooltipUI content={featuresText} placement="bottom" isJSON>
           <TextUI variant="desc" className="line-clamp-2 break-all">
             {featuresText}
           </TextUI>
         </TooltipUI>
-      )} */}
+      )}
     </div>
   );
 };

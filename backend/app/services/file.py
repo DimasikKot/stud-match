@@ -5,6 +5,7 @@ import mimetypes
 import os
 import threading
 import zipfile
+from datetime import datetime
 from typing import BinaryIO
 
 import boto3
@@ -143,6 +144,18 @@ async def stream_file(file_db: FileDB, disposition: str) -> StreamingResponse:
     )
 
 
+def _latest_entry_datetime(archive: zipfile.ZipFile) -> datetime | None:
+    """Самая поздняя дата изменения файлов внутри zip-архива."""
+    latest: datetime | None = None
+    for info in archive.infolist():
+        if info.is_dir():
+            continue
+        entry_datetime = datetime(*info.date_time)
+        if latest is None or entry_datetime > latest:
+            latest = entry_datetime
+    return latest
+
+
 def upload_zip(
     db: Session,
     fileobj: BinaryIO,
@@ -152,6 +165,7 @@ def upload_zip(
 
     Распаковка файлов и загрузка в RustFS выполняются в фоновом потоке,
     статус зипа меняется с processing на completed или failed.
+    Дата зипа берётся как самая поздняя дата изменения файлов в архиве.
     """
     if not filename.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="Разрешены только zip-архивы")
@@ -159,12 +173,15 @@ def upload_zip(
     fileobj.seek(0)
     data = fileobj.read()
     try:
-        with zipfile.ZipFile(io.BytesIO(data)):
-            pass
+        with zipfile.ZipFile(io.BytesIO(data)) as archive:
+            latest_datetime = _latest_entry_datetime(archive)
     except zipfile.BadZipFile:
         raise HTTPException(status_code=400, detail="Файл не является zip-архивом")
 
-    zip_record = ZipDB(name=filename, status=ZipStatus.PROCESSING)
+    zip_kwargs: dict = {"name": filename, "status": ZipStatus.PROCESSING}
+    if latest_datetime is not None:
+        zip_kwargs["date"] = latest_datetime
+    zip_record = ZipDB(**zip_kwargs)
     db.add(zip_record)
     db.commit()
     db.refresh(zip_record)

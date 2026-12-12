@@ -39,7 +39,10 @@ export function App() {
           <Route element={<PrivateRoute />}>
             <Route element={<MainLayout />}>
               <Route path="*" element={<NotFound />} />
-              <Route path="/" element={<Navigate to="/projects" replace />} />
+              <Route
+                path="/"
+                element={<Navigate to="/distributions" replace />}
+              />
               <Route path="/projects" element={<Projects />} />
               <Route path="/students" element={<Students />} />
               <Route path="/teachers" element={<Teachers />} />
