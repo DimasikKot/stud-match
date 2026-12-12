@@ -13,6 +13,7 @@ export interface DistributionSettings {
   seed?: number | null;
   max_projects_per_teacher?: number;
   algorithm?: DistributionAlgorithm;
+  unbound_project_ids?: number[];
 }
 
 export interface DistributionResponse {

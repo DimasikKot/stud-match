@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import toast from "react-hot-toast";
 
 import {
@@ -43,6 +43,7 @@ type DistributionForm = {
   studentIds: number[];
   teacherIds: number[];
   algorithm: DistributionAlgorithm;
+  unboundProjectIds: number[];
 };
 
 const emptyForm: DistributionForm = {
@@ -51,6 +52,7 @@ const emptyForm: DistributionForm = {
   studentIds: [],
   teacherIds: [],
   algorithm: "matching-v6",
+  unboundProjectIds: [],
 };
 
 function SelectionList({
@@ -61,6 +63,7 @@ function SelectionList({
   onToggleAll,
   selectAllLabel,
   emptyText,
+  renderExtra,
 }: {
   title: string;
   options: SelectionOption[];
@@ -69,6 +72,7 @@ function SelectionList({
   onToggleAll: () => void;
   selectAllLabel: string;
   emptyText: string;
+  renderExtra?: (option: SelectionOption) => ReactNode;
 }) {
   return (
     <div className="border border-gray-300">
@@ -91,24 +95,21 @@ function SelectionList({
           </TextUI>
         ) : (
           options.map((option) => (
-            <TooltipUI
-              key={option.id}
-              content={option.skills_set}
-              placement="bottom"
-              isJSON
-            >
-              <CheckboxUI
-                key={option.id}
-                value={selectedIds.includes(option.id)}
-                title={option.label}
-                onClick={() => onToggle(option)}
-                className={
-                  option.hasEmptyProfile || option.isMissing
-                    ? "text-red-600"
-                    : undefined
-                }
-              />
-            </TooltipUI>
+            <div key={option.id} className="flex items-center">
+              <TooltipUI content={option.skills_set} placement="bottom" isJSON>
+                <CheckboxUI
+                  value={selectedIds.includes(option.id)}
+                  title={option.label}
+                  onClick={() => onToggle(option)}
+                  className={
+                    option.hasEmptyProfile || option.isMissing
+                      ? "text-red-600"
+                      : undefined
+                  }
+                />
+              </TooltipUI>
+              {renderExtra?.(option)}
+            </div>
           ))
         )}
       </div>
@@ -253,6 +254,9 @@ export default function Distributions() {
       studentIds: [...distribution.selected_student_ids],
       teacherIds: [...distribution.selected_teacher_ids],
       algorithm: distribution.settings_set?.algorithm ?? "matching-v6",
+      unboundProjectIds: [
+        ...(distribution.settings_set?.unbound_project_ids ?? []),
+      ],
     });
     setShowForm(true);
   };
@@ -269,6 +273,15 @@ export default function Distributions() {
     options
       .filter((option) => !option.hasEmptyProfile && !option.isMissing)
       .map((o) => o.id);
+
+  const toggleUnboundProject = (id: number) => {
+    setForm((prev) => ({
+      ...prev,
+      unboundProjectIds: prev.unboundProjectIds.includes(id)
+        ? prev.unboundProjectIds.filter((item) => item !== id)
+        : [...prev.unboundProjectIds, id],
+    }));
+  };
 
   const toggleId = (key: SelectionKey, id: number) => {
     setForm((prev) => {
@@ -318,7 +331,12 @@ export default function Distributions() {
           : currentUser
             ? [currentUser.id]
             : [],
-      settings_set: { algorithm: form.algorithm },
+      settings_set: {
+        algorithm: form.algorithm,
+        unbound_project_ids: form.unboundProjectIds.filter((id) =>
+          form.projectIds.includes(id),
+        ),
+      },
     };
 
     setIsSaving(true);
@@ -443,6 +461,17 @@ export default function Distributions() {
                 }
                 selectAllLabel="Выбрать все"
                 emptyText="Созданных проектов пока нет"
+                renderExtra={(option) => (
+                  <TooltipUI
+                    content="Привязан к преподавателю. Снимите галочку, чтобы автоматически подобрать преподавателя из выбранных по навыкам"
+                    placement="bottom"
+                  >
+                    <CheckboxUI
+                      value={!form.unboundProjectIds.includes(option.id)}
+                      onClick={() => toggleUnboundProject(option.id)}
+                    />
+                  </TooltipUI>
+                )}
               />
 
               <SelectionList

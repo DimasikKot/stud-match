@@ -64,6 +64,8 @@ _SKILL_STOP_WORDS = frozenset(
 
 _SKILL_REJECT_WORDS = frozenset(
     {
+        "integration",
+        "поддержка",
         "score",
         "оптимизатор",
         "project",

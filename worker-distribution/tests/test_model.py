@@ -3,6 +3,7 @@ import random
 
 import pytest
 from app.model import (
+    _assign_teachers,
     _candidate_sizes,
     _covered,
     _entity_vector,
@@ -10,6 +11,8 @@ from app.model import (
     _non_negative_int,
     _project_sizes,
     _skill_value,
+    _teacher_project_error,
+    _unbound_project_ids,
     model_version_for,
     run_distribution,
 )
@@ -445,3 +448,99 @@ def test_run_distribution_large_case_uses_heuristic():
         assert 3 <= variant["size"] <= 6
     errors = [v["error"] for v in variants]
     assert errors == sorted(errors)
+
+
+def test_unbound_project_ids_parses_settings():
+    assert _unbound_project_ids(None) == set()
+    assert _unbound_project_ids({}) == set()
+    assert _unbound_project_ids({"unbound_project_ids": "x"}) == set()
+    assert _unbound_project_ids(
+        {"unbound_project_ids": [1, "2", 2.0, True, "a", -3]}
+    ) == {1, 2}
+
+
+def test_teacher_project_error_rmse():
+    project = {"python": 1.0, "sql": 0.0}
+    assert _teacher_project_error(project, {"python": 1.0, "sql": 0.0}) == 0.0
+    assert _teacher_project_error(
+        project, {"python": 0.0, "sql": 1.0}
+    ) == pytest.approx(1.0)
+    assert _teacher_project_error({}, {}) == 0.0
+
+
+def _teacher_record(tid, skills):
+    return {"id": tid, "name": f"T{tid}", "vector": _entity_vector(skills)}
+
+
+def _project_record(pid, skills):
+    return {"id": pid, "name": f"P{pid}", "vector": _entity_vector(skills)}
+
+
+def test_assign_teachers_matches_by_skills():
+    teachers = [
+        _teacher_record(1, {"python": 1.0}),
+        _teacher_record(2, {"sql": 1.0}),
+    ]
+    projects = [_project_record(10, {"sql": 1.0})]
+    assignment = _assign_teachers(projects, teachers)
+    assert assignment[10]["id"] == 2
+
+
+def test_assign_teachers_balances_project_counts():
+    teachers = [
+        _teacher_record(1, {"a": 1.0}),
+        _teacher_record(2, {"a": 0.9}),
+        _teacher_record(3, {"a": 0.8}),
+    ]
+    projects = [_project_record(10 + i, {"a": 1.0}) for i in range(7)]
+    assignment = _assign_teachers(projects, teachers)
+    counts = {tid: 0 for tid in (1, 2, 3)}
+    for record in assignment.values():
+        counts[record["id"]] += 1
+    assert sorted(counts.values()) == [1, 3, 3]
+    assert all(record["id"] in counts for record in assignment.values())
+
+
+def test_assign_teachers_empty_inputs():
+    assert _assign_teachers([], [_teacher_record(1, {})]) == {}
+    assert _assign_teachers([_project_record(1, {})], []) == {}
+
+
+def test_run_distribution_unbound_project_gets_selected_teacher():
+    students = [_student(1, {"python": 1.0})]
+    teachers = [
+        _teacher(10, {"python": 1.0}),
+        _teacher(20, {"sql": 1.0}),
+    ]
+    projects = [
+        _project(100, {"python": 1.0}, user_id=99, owner_name="Владелец"),
+    ]
+    result = run_distribution(
+        students,
+        teachers,
+        projects,
+        {"unbound_project_ids": [100]},
+    )
+    assert len(result) == 1
+    assert result[0]["teacher_id"] == 10
+    assert result[0]["teacher_name"] == "T10"
+    assert result[0]["projects"][0]["project_id"] == 100
+
+
+def test_run_distribution_bound_project_keeps_owner():
+    students = [_student(1, {"python": 1.0})]
+    teachers = [_teacher(10, {"python": 1.0}), _teacher(20, {"python": 1.0})]
+    projects = [
+        _project(100, {"python": 1.0}, user_id=99, owner_name="Владелец"),
+    ]
+    result = run_distribution(
+        students, teachers, projects, {"unbound_project_ids": [999]}
+    )
+    assert result[0]["teacher_id"] == 99
+    assert result[0]["teacher_name"] == "Владелец"
+
+
+def test_run_distribution_unbound_without_teachers_keeps_owner():
+    projects = [_project(100, {"python": 1.0}, user_id=99)]
+    result = run_distribution([], [], projects, {"unbound_project_ids": [100]})
+    assert result[0]["teacher_id"] == 99

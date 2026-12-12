@@ -18,7 +18,9 @@ matching-v4: дополнительно студент, попавший в лю
 второй без уже занятых студентов, затем третий.
 
 Преподаватель определяется владельцем проекта и может вести несколько
-проектов.
+проектов. Проекты из settings["unbound_project_ids"] отвязываются от
+владельца: преподаватель подбирается из выбранных по близости навыков,
+примерно поровну распределяя проекты между преподавателями.
 
 Качество варианта оценивается среднеквадратичным отклонением группового
 вектора покрытия от целевого вектора проекта. При равной ошибке
@@ -324,6 +326,65 @@ def model_version_for(settings: dict | None) -> str:
     return MODEL_VERSIONS[_algorithm(settings)]
 
 
+def _unbound_project_ids(settings: dict | None) -> set[int]:
+    raw = (settings or {}).get("unbound_project_ids")
+    if not isinstance(raw, list):
+        return set()
+    ids = set()
+    for value in raw:
+        if isinstance(value, bool):
+            continue
+        try:
+            parsed = int(value)
+        except (TypeError, ValueError):
+            continue
+        if parsed >= 0:
+            ids.add(parsed)
+    return ids
+
+
+def _teacher_project_error(project_vector: dict, teacher_vector: dict) -> float:
+    attrs = set(project_vector) | set(teacher_vector)
+    if not attrs:
+        return 0.0
+    total = sum(
+        (teacher_vector.get(key, 0.0) - project_vector.get(key, 0.0)) ** 2
+        for key in attrs
+    )
+    return math.sqrt(total / len(attrs))
+
+
+def _assign_teachers(
+    project_records: list[dict], teacher_records: list[dict]
+) -> dict[int, dict]:
+    """Подбирает преподавателя для каждого проекта из списка выбранных.
+
+    Основной критерий: близость векторов навыков проекта и преподавателя.
+    Чтобы проекты распределялись примерно поровну, преподаватель не может
+    получить больше ceil(n / m) проектов, пока есть преподаватели со
+    свободным лимитом. При равной ошибке выбирается менее загруженный
+    преподаватель."""
+    if not project_records or not teacher_records:
+        return {}
+    loads = {record["id"]: 0 for record in teacher_records}
+    cap = math.ceil(len(project_records) / len(teacher_records))
+    assignment: dict[int, dict] = {}
+    for project in sorted(project_records, key=lambda record: record["id"]):
+        open_slots = [record for record in teacher_records if loads[record["id"]] < cap]
+        candidates = open_slots or teacher_records
+        best = min(
+            candidates,
+            key=lambda record: (
+                _teacher_project_error(project["vector"], record["vector"]),
+                loads[record["id"]],
+                record["id"],
+            ),
+        )
+        assignment[project["id"]] = best
+        loads[best["id"]] += 1
+    return assignment
+
+
 def _pick_variant(entry: dict, available: list[int], total: int) -> tuple | None:
     best = _best_variant(entry["space"], available, entry["has_empty"], total)
     if best is None:
@@ -392,21 +453,32 @@ def run_distribution(
 
     student_records = [_record(entity) for entity in students]
     teacher_names = {}
+    teacher_records = []
     for entity in teachers:
         record = _record(entity)
         teacher_names[record["id"]] = record["name"]
+        teacher_records.append(record)
+
+    unbound_ids = _unbound_project_ids(settings)
+    unbound_records = [
+        record for record in project_records if record["id"] in unbound_ids
+    ]
+    assignments = _assign_teachers(unbound_records, teacher_records)
 
     groups: dict = {}
     group_order: list = []
     entries = []
     for index, record in enumerate(project_records):
         source = projects[index]
-        owner_id = source.get("user_id")
+        assigned = assignments.get(record["id"])
+        owner_id = assigned["id"] if assigned else source.get("user_id")
         key = owner_id if owner_id is not None else "__none__"
         if key not in groups:
             groups[key] = {
                 "teacher_id": owner_id,
-                "teacher_name": source.get("owner_name") or teacher_names.get(owner_id),
+                "teacher_name": ((assigned["name"] or None) if assigned else None)
+                or source.get("owner_name")
+                or teacher_names.get(owner_id),
                 "projects": [],
             }
             group_order.append(key)

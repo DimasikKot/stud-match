@@ -17,6 +17,7 @@ def test_normalize_distribution_settings_defaults():
         "seed": None,
         "max_projects_per_teacher": 1,
         "algorithm": "matching-v6",
+        "unbound_project_ids": [],
     }
     assert normalize_distribution_settings("bad") == normalize_distribution_settings(
         None
@@ -62,4 +63,17 @@ def test_normalize_distribution_settings_invalid():
             {"noise_scale": "nan", "max_projects_per_teacher": 0}
         )["max_projects_per_teacher"]
         == 1
+    )
+
+
+def test_normalize_distribution_settings_unbound_project_ids():
+    settings = normalize_distribution_settings(
+        {"unbound_project_ids": [1, "2", 2, True, "x", -1, 3.0]}
+    )
+    assert settings["unbound_project_ids"] == [1, 2, 3]
+    assert (
+        normalize_distribution_settings({"unbound_project_ids": "x"})[
+            "unbound_project_ids"
+        ]
+        == []
     )

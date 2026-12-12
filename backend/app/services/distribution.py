@@ -57,6 +57,19 @@ def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
     if algorithm not in {"matching-v4", "matching-v5", "matching-v6"}:
         algorithm = "matching-v6"
 
+    unbound_project_ids: list[int] = []
+    raw_unbound = raw.get("unbound_project_ids")
+    if isinstance(raw_unbound, list):
+        for value in raw_unbound:
+            if isinstance(value, bool):
+                continue
+            try:
+                parsed = int(value)
+            except (TypeError, ValueError):
+                continue
+            if parsed >= 0 and parsed not in unbound_project_ids:
+                unbound_project_ids.append(parsed)
+
     return {
         "cover_all_students": raw.get("cover_all_students") is True,
         "cover_all_teachers": raw.get("cover_all_teachers") is True,
@@ -64,6 +77,7 @@ def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
         "seed": seed,
         "max_projects_per_teacher": max_projects,
         "algorithm": algorithm,
+        "unbound_project_ids": unbound_project_ids,
     }
 
 
