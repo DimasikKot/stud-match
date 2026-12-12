@@ -4,7 +4,7 @@ from app.core.db import UserDB
 from app.services import user as user_service
 from app.services.get_redis import get_redis
 from app.services.get_user import get_current_user, refresh_cookie_scheme, require_admin
-from app.services.masking import display_person_name
+from app.services.masking import display_person_name, mask_email
 from fastapi import (
     APIRouter,
     Depends,
@@ -44,6 +44,10 @@ class UserResponse(BaseModel):
     @field_validator("fullname")
     def mask_fullname(cls, value):
         return display_person_name(value)
+
+    @field_validator("email")
+    def mask_email_field(cls, value):
+        return mask_email(value)
 
 
 class UpdateUserRequest(BaseModel):

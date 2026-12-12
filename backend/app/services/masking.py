@@ -24,7 +24,7 @@ def display_filename(filename: str) -> str:
 def mask_words(text: str) -> str:
     """Маскирует каждое слово: первая буква остаётся, остальное звёздочки."""
     return " ".join(
-        word[0] + "*" * (len(word) - 1) if word else word for word in text.split()
+        word[0:2] + "*" * (len(word) - 1) if word else word for word in text.split()
     )
 
 
@@ -38,6 +38,21 @@ def display_person_name(name: str | None) -> str | None:
 def display_person_names(names: list[str]) -> list[str]:
     """Маскирует список ФИО для отображения в ответах API."""
     return [display_person_name(name) for name in names]
+
+
+def mask_email(email: str | None) -> str | None:
+    """Маскирует email: локальная часть и домен пословно, TLD остаётся открытым."""
+    if email is None or not MASK_NAMES:
+        return email
+    local, at, rest = email.partition("@")
+    if not at:
+        return mask_words(email)
+    domain, dot, tld = rest.rpartition(".")
+    masked_local = ".".join(mask_words(part) for part in local.split("."))
+    masked_domain = mask_words(domain) if domain else mask_words(rest)
+    if not dot:
+        return f"{masked_local}@{masked_domain}"
+    return f"{masked_local}@{masked_domain}.{tld}"
 
 
 _NAME_KEYS = {
