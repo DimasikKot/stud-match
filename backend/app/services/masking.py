@@ -24,7 +24,7 @@ def display_filename(filename: str) -> str:
 def mask_words(text: str) -> str:
     """Маскирует каждое слово: первая буква остаётся, остальное звёздочки."""
     return " ".join(
-        word[0:2] + "*" * (len(word) - 1) if word else word for word in text.split()
+        word[0:2] + "*" * (len(word) - 2) if word else word for word in text.split()
     )
 
 

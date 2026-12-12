@@ -4,6 +4,7 @@ from urllib.parse import quote
 from app.core.database import SessionLocal
 from app.core.db import FileDB, FileStatus, RustfsObjectDB
 from app.services import kafka as kafka_service
+from app.services.masking import display_filename
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
@@ -12,6 +13,7 @@ from starlette.responses import StreamingResponse
 
 def _content_disposition(disposition: str, filename: str) -> str:
     """Content-Disposition с поддержкой не-ASCII имён (RFC 5987)."""
+    filename = display_filename(filename)
     return f"{disposition}; filename*=UTF-8''{quote(filename)}"
 
 
