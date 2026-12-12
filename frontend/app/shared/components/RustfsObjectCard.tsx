@@ -48,10 +48,6 @@ export const RustfsObjectCard = ({
             >
               {file.filename}
             </TextUI>
-
-            {/* <TextUI variant="desc" className="flex items-end mt-0.5 h-min shrink-0">
-              (id: {file.id})
-            </TextUI> */}
           </div>
 
           {!file.model_version && (
@@ -77,7 +73,7 @@ export const RustfsObjectCard = ({
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
-            title={file.status + " " + file.id + " " + file.updated_at}
+            title={file.status + " r_id:" + file.id + " " + file.updated_at}
             className={
               file.status === "extracted"
                 ? "text-green-500"
@@ -117,7 +113,10 @@ export const RustfsObjectCard = ({
         isJSON
       >
         <div className="flex items-center gap-1 text-gray-500">
-          <IconUI size="16px" name="analytics" />
+          <IconUI
+            size="16px"
+            name={file.status === "extracted" ? "analytics" : "info"}
+          />
           <TextUI variant="desc">
             {file.status === "extracted" ? "Признаки" : "Информация"}
           </TextUI>

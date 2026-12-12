@@ -71,6 +71,3 @@ export const formatSkillValue = (value: number): string =>
 
 export const truncateText = (text: string, maxLength = 10): string =>
   text.length > maxLength ? `${text.slice(0, maxLength)}…` : text;
-
-export const truncateSkillName = (name: string, maxLength = 13): string =>
-  truncateText(name, maxLength);

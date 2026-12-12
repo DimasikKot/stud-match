@@ -5,7 +5,6 @@ import {
   projectSkillColumns,
   skillsSetToLevels,
   skillsSetToNames,
-  truncateSkillName,
   truncateText,
 } from "@/shared/utils/skillsSet";
 
@@ -104,13 +103,6 @@ describe("formatSkillValue", () => {
     expect(formatSkillValue(0.3333)).toBe("0.3333");
     expect(formatSkillValue(1)).toBe("1");
     expect(formatSkillValue(0)).toBe("0");
-  });
-});
-
-describe("truncateSkillName", () => {
-  test("truncates long skill names", () => {
-    expect(truncateSkillName("python programming")).toBe("python pro…");
-    expect(truncateSkillName("python")).toBe("python");
   });
 });
 

@@ -17,7 +17,7 @@ export const SkillsChips = ({
   }
 
   return (
-    <div className="flex flex-col gap-1 max-h-64 overflow-y-auto pr-1">
+    <div className="grid grid-flow-col grid-rows-[repeat(8,auto)] pb-4 gap-1 overflow-x-auto auto-cols-max">
       {skills.map(([name, level]) => (
         <span
           key={name}

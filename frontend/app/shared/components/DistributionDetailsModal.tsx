@@ -10,7 +10,6 @@ import { TextUI } from "@/shared/components/UI/TextUI";
 import {
   formatSkillValue,
   projectSkillColumns,
-  truncateSkillName,
   truncateText,
 } from "@/shared/utils/skillsSet";
 
@@ -291,36 +290,56 @@ function StudentName({ student }: { student: ResultStudent }) {
   );
 }
 
-function StudentSkillRow({
-  student,
+function VariantStudentsGrid({
+  students,
   skillColumns,
 }: {
-  student: ResultStudent;
+  students: ResultStudent[];
   skillColumns: string[];
 }) {
-  const skillItems = skillColumns.flatMap((skill) => {
-    const value = student.skills?.[skill];
-    return typeof value === "number" ? [{ skill, value }] : [];
-  });
+  const perStudentSkills = students.map((student) =>
+    skillColumns.flatMap((skill) => {
+      const value = student.skills?.[skill];
+      return typeof value === "number" ? [{ skill, value }] : [];
+    }),
+  );
+  const maxSkillCount = Math.max(
+    0,
+    ...perStudentSkills.map((items) => items.length),
+  );
 
   return (
-    <div className="flex gap-3">
-      <div className="w-64 shrink-0">
-        <StudentName student={student} />
-      </div>
-      <div className="min-w-30 flex-1">
-        <div className="grid w-full grid-flow-col auto-cols-30 gap-1">
-          {skillItems.map(({ skill, value }) => (
-            <span
-              key={skill}
-              title={`${skill}: ${formatSkillValue(value)}`}
-              className="truncate border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
-            >
-              {truncateSkillName(skill)}: {formatSkillValue(value)}
-            </span>
-          ))}
-        </div>
-      </div>
+    <div
+      className="grid grid-flow-col auto-cols-max gap-x-3 gap-y-1 overflow-x-auto pb-1"
+      style={{ gridTemplateRows: `repeat(${students.length}, auto)` }}
+    >
+      {students.map((student, studentIndex) => {
+        const studentKey = student.student_id ?? student.id ?? studentIndex;
+        return (
+          <div key={studentKey} className="w-64">
+            <StudentName student={student} />
+          </div>
+        );
+      })}
+      {Array.from({ length: maxSkillCount * students.length }, (_, index) => {
+        const slot = Math.floor(index / students.length);
+        const studentIndex = index % students.length;
+        const item = perStudentSkills[studentIndex][slot];
+
+        if (!item) {
+          return null;
+        }
+
+        return (
+          <span
+            key={`skill-${slot}-${studentIndex}`}
+            title={`${item.skill}: ${formatSkillValue(item.value)}`}
+            className="truncate border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700 w-fit"
+          >
+            {item.skill}: {formatSkillValue(item.value)}
+          </span>
+        );
+      })}
     </div>
   );
 }
@@ -397,19 +416,10 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
 
                   <div className="px-3 py-2">
                     {students.length > 0 ? (
-                      <div className="flex min-w-max flex-col gap-1">
-                        {students.map((student, studentIndex) => {
-                          const studentKey =
-                            student.student_id ?? student.id ?? studentIndex;
-                          return (
-                            <StudentSkillRow
-                              key={`variant-${variantIndex}-student-${studentKey}`}
-                              student={student}
-                              skillColumns={skillColumns}
-                            />
-                          );
-                        })}
-                      </div>
+                      <VariantStudentsGrid
+                        students={students}
+                        skillColumns={skillColumns}
+                      />
                     ) : (
                       <TextUI variant="desc">Студенты не назначены</TextUI>
                     )}

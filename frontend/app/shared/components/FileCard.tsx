@@ -75,7 +75,7 @@ export const FileCard = ({
 
           <IconUI
             name={file.status === "not_extracted" ? "help_outline" : "sell"}
-            title={file.status + " " + file.id}
+            title={file.status + " f_id:" + file.id}
             className={
               file.status === "extracted"
                 ? "text-green-500"
@@ -115,7 +115,10 @@ export const FileCard = ({
         isJSON
       >
         <div className="flex items-center gap-1 text-gray-500">
-          <IconUI size="16px" name="analytics" />
+          <IconUI
+            size="16px"
+            name={file.status === "extracted" ? "analytics" : "info"}
+          />
           <TextUI variant="desc">
             {file.status === "extracted" ? "Признаки" : "Информация"}
           </TextUI>
