@@ -298,6 +298,12 @@ def update_distribution_by_id(
 ) -> DistributionDB:
     distribution = fetch_distribution_by_id(db, distribution_id, user_id)
 
+    if distribution.status != DistributionStatus.NOT_STARTED:
+        raise HTTPException(
+            status_code=http_status.HTTP_409_CONFLICT,
+            detail="Редактировать можно только не начатое распределение",
+        )
+
     new_project_ids = (
         project_ids
         if project_ids is not None
@@ -412,13 +418,10 @@ def run_distribution(
 ) -> DistributionDB:
     distribution = fetch_distribution_by_id(db, distribution_id, user_id)
 
-    if distribution.status in {
-        DistributionStatus.QUEUED,
-        DistributionStatus.DISTRIBUTING,
-    }:
+    if distribution.status != DistributionStatus.NOT_STARTED:
         raise HTTPException(
             status_code=http_status.HTTP_409_CONFLICT,
-            detail="Распределение уже выполняется",
+            detail="Запустить можно только не начатое распределение",
         )
 
     try:

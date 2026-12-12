@@ -14,6 +14,7 @@ export const DistributionCard = ({
   onView,
   onDelete,
   onRun,
+  onCopy,
 }: {
   distribution: DistributionListItem;
   isRunning: boolean;
@@ -21,6 +22,7 @@ export const DistributionCard = ({
   onView: (distribution: DistributionListItem) => void;
   onDelete: (distribution: DistributionListItem) => void;
   onRun: (distribution: DistributionListItem) => void;
+  onCopy: (distribution: DistributionListItem) => void;
 }) => {
   return (
     <div
@@ -51,36 +53,44 @@ export const DistributionCard = ({
         {new Date(distribution.updated_at).toLocaleDateString("ru-RU")}
       </TextUI>
 
-      <div className="flex flex-wrap gap-1 mt-3">
-        <div className="flex justify-between gap-2 w-full">
+      <div className="flex items-center justify-between gap-2 mt-3">
+        <div className="flex gap-1">
           <ButtonUI
             variant="icon"
-            tooltip="Изменить"
-            onClick={() => onEdit(distribution)}
+            tooltip="Создать копию"
+            onClick={() => onCopy(distribution)}
           >
-            <IconUI name="edit" />
+            <IconUI name="content_copy" />
           </ButtonUI>
 
-          <ButtonUI
-            variant="icon"
-            tooltip="Удалить"
-            onClick={() => onDelete(distribution)}
-            className="text-red-600 hover:text-red-800"
-          >
-            <IconUI name="delete" />
-          </ButtonUI>
+          {distribution.status === "not_started" && (
+            <ButtonUI
+              variant="icon"
+              tooltip="Изменить"
+              onClick={() => onEdit(distribution)}
+            >
+              <IconUI name="edit" />
+            </ButtonUI>
+          )}
         </div>
 
+        {distribution.status === "not_started" && (
+          <ButtonUI onClick={() => onRun(distribution)} disabled={isRunning}>
+            {isRunning ? "Отправка..." : "Запустить"}
+          </ButtonUI>
+        )}
+
+        {distribution.status === "not_started" && (
+          <div className="shrink-0" style={{ width: 20, height: 24 }} />
+        )}
+
         <ButtonUI
-          onClick={() => onRun(distribution)}
-          disabled={
-            isRunning ||
-            distribution.status === "queued" ||
-            distribution.status === "distributing"
-          }
-          className="ml-auto"
+          variant="icon"
+          tooltip="Удалить"
+          onClick={() => onDelete(distribution)}
+          className="text-red-600 hover:text-red-800"
         >
-          {isRunning ? "Отправка..." : "Запустить"}
+          <IconUI name="delete" />
         </ButtonUI>
       </div>
     </div>

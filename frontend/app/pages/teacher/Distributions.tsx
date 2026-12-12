@@ -32,6 +32,7 @@ export default function Distributions() {
   const [showForm, setShowForm] = useState(false);
   const [editingDistribution, setEditingDistribution] =
     useState<DistributionResponse | null>(null);
+  const [isCopyMode, setIsCopyMode] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [runningId, setRunningId] = useState<number | null>(null);
   const [viewingDistributionId, setViewingDistributionId] = useState<
@@ -82,10 +83,12 @@ export default function Distributions() {
   const closeForm = () => {
     setShowForm(false);
     setEditingDistribution(null);
+    setIsCopyMode(false);
   };
 
   const openCreateForm = () => {
     setEditingDistribution(null);
+    setIsCopyMode(false);
     setShowForm(true);
   };
 
@@ -93,6 +96,21 @@ export default function Distributions() {
     try {
       const detail = await fetchDistribution(distribution.id);
       setEditingDistribution(detail);
+      setIsCopyMode(false);
+      setShowForm(true);
+    } catch {
+      // Ошибка уже показана через errorValidate
+    }
+  };
+
+  const openCopyForm = async (distribution: DistributionListItem) => {
+    try {
+      const detail = await fetchDistribution(distribution.id);
+      setEditingDistribution({
+        ...detail,
+        name: `${detail.name} - копия`,
+      });
+      setIsCopyMode(true);
       setShowForm(true);
     } catch {
       // Ошибка уже показана через errorValidate
@@ -102,7 +120,7 @@ export default function Distributions() {
   const handleSubmit = async (payload: DistributionRequest) => {
     setIsSaving(true);
     try {
-      if (editingDistribution) {
+      if (editingDistribution && !isCopyMode) {
         const updated = await updateDistribution(
           editingDistribution.id,
           payload,
@@ -116,7 +134,9 @@ export default function Distributions() {
       } else {
         const created = await createDistribution(payload);
         setDistributions((prev) => [toDistributionListItem(created), ...prev]);
-        toast.success("Распределение создано");
+        toast.success(
+          isCopyMode ? "Копия распределения создана" : "Распределение создано",
+        );
       }
 
       closeForm();
@@ -207,6 +227,7 @@ export default function Distributions() {
               onView={handleView}
               onDelete={handleDelete}
               onRun={handleRun}
+              onCopy={openCopyForm}
             />
           ))}
         </div>
@@ -215,6 +236,7 @@ export default function Distributions() {
       {showForm && (
         <DistributionFormModal
           distribution={editingDistribution}
+          isCopy={isCopyMode}
           currentUser={currentUser}
           isSaving={isSaving}
           onSubmit={handleSubmit}

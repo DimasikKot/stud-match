@@ -163,12 +163,14 @@ const selectableIds = (options: SelectionOption[]) =>
 
 export const DistributionFormModal = ({
   distribution,
+  isCopy = false,
   currentUser,
   isSaving,
   onSubmit,
   onClose,
 }: {
   distribution: DistributionResponse | null;
+  isCopy?: boolean;
   currentUser: UserResponse | null;
   isSaving: boolean;
   onSubmit: (payload: DistributionRequest) => void;
@@ -468,7 +470,9 @@ export const DistributionFormModal = ({
   return (
     <ModalUI
       title={
-        distribution ? "Редактирование распределения" : "Новое распределение"
+        distribution && !isCopy
+          ? "Редактирование распределения"
+          : "Новое распределение"
       }
       onClose={onClose}
       className="max-w-7xl max-h-[90vh]"
@@ -564,7 +568,7 @@ export const DistributionFormModal = ({
                       <div className="flex items-center gap-1 min-w-0">
                         <IconUI
                           name="account_circle"
-                          size="20px"
+                          size="24px"
                           className="text-blue-700"
                         />
                         <TextUI variant="label" className="truncate">
@@ -601,7 +605,7 @@ export const DistributionFormModal = ({
             <div className="px-3 py-2 border-b border-gray-300 bg-gray-50 flex items-center gap-1">
               <IconUI
                 name="help_outline"
-                size="20px"
+                size="24px"
                 className="text-gray-500"
               />
               <TextUI variant="label">
