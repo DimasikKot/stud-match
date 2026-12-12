@@ -7,7 +7,7 @@ All:
 ЗАПРЕЩЕНО: `unittest.mock import MagicMock, patch`
 
 Backend:
-Всегда используй `load_only` для оптимизации запросов.
+Всегда используй `load_only` и `defer` для оптимизации запросов.
 
 Frontend:
 Используй только компоненты из shared/components: TextUI, ButtonUI, IconUI, CheckboxUI, TextField, StatusIndicator.

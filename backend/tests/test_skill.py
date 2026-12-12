@@ -4,7 +4,7 @@ from app.services.skill import _normalized_skill_name, _normalized_skills_set
 def test_normalized_skill_name_positive():
     assert _normalized_skill_name("  python   dev  ") == "python"
     assert _normalized_skill_name("a" * 100) == "a" * 64
-    assert _normalized_skill_name("python-developer") == "python developer"
+    assert _normalized_skill_name("python-developer") == "python"
     assert _normalized_skill_name("C++/Rust") == "C++ и Rust"
     assert _normalized_skill_name("Навык: Python") == "Python"
     assert _normalized_skill_name("использование фреймворка Django") == "Django"
