@@ -1,4 +1,4 @@
-import { Fragment, useMemo } from "react";
+import { useMemo } from "react";
 
 import type {
   DistributionResponse,
@@ -286,160 +286,125 @@ function StudentName({ student }: { student: ResultStudent }) {
 
   return (
     <TextUI variant="desc" span title={label}>
-      {truncateText(label, 24)}
+      {truncateText(label, 34)}
     </TextUI>
   );
 }
 
-function ProjectResultTable({ project }: { project: ResultProject }) {
+function StudentSkillRow({
+  student,
+  skillColumns,
+}: {
+  student: ResultStudent;
+  skillColumns: string[];
+}) {
+  const skillItems = skillColumns.flatMap((skill) => {
+    const value = student.skills?.[skill];
+    return typeof value === "number" ? [{ skill, value }] : [];
+  });
+
+  return (
+    <div className="flex gap-3">
+      <div className="w-64 shrink-0">
+        <StudentName student={student} />
+      </div>
+      <div className="min-w-30 flex-1">
+        <div className="grid w-full grid-flow-col auto-cols-30 gap-1">
+          {skillItems.map(({ skill, value }) => (
+            <span
+              key={skill}
+              title={`${skill}: ${formatSkillValue(value)}`}
+              className="truncate border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
+            >
+              {truncateSkillName(skill)}: {formatSkillValue(value)}
+            </span>
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ProjectResultCard({ project }: { project: ResultProject }) {
   const skillColumns = projectSkillColumns(project);
   const variants = project.variants ?? [];
-  const coverageEntries = Object.entries(project.coverage ?? {});
+  const requiredSkills = skillColumns.flatMap((skill) => {
+    const value = project.skills?.[skill];
+    return typeof value === "number" ? [{ skill, value }] : [];
+  });
 
   return (
     <div className="border border-gray-300">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-300 bg-gray-50 px-3 py-2">
         <TextUI variant="normal">{projectLabel(project)}</TextUI>
         <TextUI variant="desc">
-          Вариантов: {variants.length} · Навыков: {skillColumns.length}
+          Навыков: {skillColumns.length}
           {typeof project.error === "number" && ` · Ошибка: ${project.error}`}
         </TextUI>
       </div>
 
+      {requiredSkills.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 px-3 py-1.5">
+          <TextUI variant="label" span>
+            Навыки проекта:
+          </TextUI>
+          {requiredSkills.map(({ skill, value }) => (
+            <span
+              key={skill}
+              title={`${skill}: ${formatSkillValue(value)}`}
+              className="border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
+            >
+              {truncateSkillName(skill)}: {formatSkillValue(value)}
+            </span>
+          ))}
+        </div>
+      )}
+
       {variants.length > 0 ? (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-160 border-collapse text-sm">
-            <thead>
-              <tr className="border-b border-gray-300 bg-white text-left">
-                <th className="min-w-56 border-r border-gray-300 px-3 py-2 align-top last:border-r-0">
-                  <TextUI variant="label" span>
-                    Состав
-                  </TextUI>
-                </th>
-                {skillColumns.map((skill) => {
-                  const target = project.skills?.[skill];
-                  return (
-                    <th
-                      key={skill}
-                      className="min-w-36 border-r border-gray-300 px-3 py-2 align-top last:border-r-0"
-                    >
-                      <TextUI
-                        variant="label"
-                        span
-                        title={
-                          typeof target === "number"
-                            ? `${skill}: ${formatSkillValue(target)}`
-                            : skill
-                        }
-                      >
-                        {truncateSkillName(skill)}
-                        {typeof target === "number" &&
-                          `: ${formatSkillValue(target)}`}
-                      </TextUI>
-                    </th>
-                  );
-                })}
-              </tr>
-            </thead>
-            <tbody>
-              {variants.map((variant, variantIndex) => {
-                const students = variant.students ?? [];
+        <div className="overflow-x-auto p-2">
+          <div className="flex w-max min-w-full flex-col gap-2">
+            {variants.map((variant, variantIndex) => {
+              const students = variant.students ?? [];
 
-                return (
-                  <Fragment key={`variant-${variantIndex}`}>
-                    <tr className="border-b border-gray-200 bg-gray-50/60">
-                      <td className="border-r border-gray-300 px-3 py-1.5 last:border-r-0">
-                        <TextUI variant="label" span>
-                          Вариант {variantIndex + 1} Ошибка:{" "}
-                          {formatSkillValue(variant.error ?? 0)}
-                        </TextUI>
-                      </td>
-                      {skillColumns.map((skill) => (
-                        <td
-                          key={skill}
-                          className="border-r border-gray-300 px-3 py-1.5 last:border-r-0"
-                        />
-                      ))}
-                    </tr>
+              return (
+                <div
+                  key={`variant-${variantIndex}`}
+                  className="border border-gray-200"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-50/60 px-3 py-1.5">
+                    <TextUI variant="label" span>
+                      Вариант {variantIndex + 1} - Ошибка:{" "}
+                      {formatSkillValue(variant.error ?? 0)}
+                    </TextUI>
+                  </div>
 
+                  <div className="px-3 py-2">
                     {students.length > 0 ? (
-                      students.map((student, studentIndex) => {
-                        const studentKey =
-                          student.student_id ?? student.id ?? studentIndex;
-                        return (
-                          <tr
-                            key={`variant-${variantIndex}-student-${studentKey}`}
-                            className="border-b border-gray-200 align-top last:border-b-0"
-                          >
-                            <td className="border-r border-gray-300 px-3 py-1.5 last:border-r-0">
-                              <StudentName student={student} />
-                            </td>
-                            {skillColumns.map((skill) => {
-                              const value = student.skills?.[skill];
-                              return (
-                                <td
-                                  key={skill}
-                                  className="border-r border-gray-300 px-3 py-1.5 last:border-r-0"
-                                >
-                                  {typeof value === "number" && (
-                                    <TextUI
-                                      variant="desc"
-                                      span
-                                      title={`${skill}: ${formatSkillValue(value)}`}
-                                    >
-                                      {truncateSkillName(skill)}:{" "}
-                                      {formatSkillValue(value)}
-                                    </TextUI>
-                                  )}
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })
+                      <div className="flex min-w-max flex-col gap-1">
+                        {students.map((student, studentIndex) => {
+                          const studentKey =
+                            student.student_id ?? student.id ?? studentIndex;
+                          return (
+                            <StudentSkillRow
+                              key={`variant-${variantIndex}-student-${studentKey}`}
+                              student={student}
+                              skillColumns={skillColumns}
+                            />
+                          );
+                        })}
+                      </div>
                     ) : (
-                      <tr className="border-b border-gray-200 last:border-b-0">
-                        <td className="border-r border-gray-300 px-3 py-1.5 last:border-r-0">
-                          <TextUI variant="desc" span>
-                            Студенты не назначены
-                          </TextUI>
-                        </td>
-                        {skillColumns.map((skill) => (
-                          <td
-                            key={skill}
-                            className="border-r border-gray-300 px-3 py-1.5 last:border-r-0"
-                          />
-                        ))}
-                      </tr>
+                      <TextUI variant="desc">Студенты не назначены</TextUI>
                     )}
-                  </Fragment>
-                );
-              })}
-            </tbody>
-          </table>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <div className="px-3 py-2">
           <TextUI variant="desc">Варианты не подобраны</TextUI>
-        </div>
-      )}
-
-      {coverageEntries.length > 0 && (
-        <div className="border-t border-gray-200 px-3 py-2">
-          <TextUI variant="label" className="mb-1">
-            Покрытие навыков
-          </TextUI>
-          <div className="flex flex-wrap gap-1">
-            {coverageEntries.map(([skill, value]) => (
-              <span
-                key={skill}
-                title={`${skill}: ${value}`}
-                className="border border-gray-200 bg-gray-100 px-2 py-0.5 text-xs text-gray-700"
-              >
-                {truncateSkillName(skill)}: {value}
-              </span>
-            ))}
-          </div>
         </div>
       )}
     </div>
@@ -751,7 +716,7 @@ export const DistributionDetailsModal = ({
 
                   <div className="flex flex-col gap-2">
                     {teacher.projects.map((project, index) => (
-                      <ProjectResultTable
+                      <ProjectResultCard
                         key={project.project_id ?? project.id ?? index}
                         project={project}
                       />
