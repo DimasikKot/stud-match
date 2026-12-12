@@ -43,13 +43,6 @@ type ResultVariant = {
   error?: number;
 };
 
-type ResultTeacher = {
-  teacher_id?: number;
-  id?: number;
-  name?: string;
-  fullname?: string;
-};
-
 type ResultProject = {
   project_id?: number;
   id?: number;
@@ -57,14 +50,10 @@ type ResultProject = {
   project_name?: string;
   teacher_id?: number | null;
   teacher_name?: string | null;
-  teachers?: ResultTeacher[];
   students?: ResultStudent[];
   variants?: ResultVariant[];
   skills?: Record<string, number>;
-  coverage?: Record<string, number>;
   error?: number;
-  sum_d?: number | null;
-  weighted_sum?: number | null;
 };
 
 type ResultTeacherGroup = {
@@ -75,18 +64,10 @@ type ResultTeacherGroup = {
 
 type NormalizedResult = {
   teachers: ResultTeacherGroup[];
-  flatProjects: ResultProject[] | null;
   unassignedStudents: ResultStudent[];
-  unassignedTeachers: ResultTeacher[];
   studentsTotal: number | null;
   studentsAssigned: number | null;
-  teachersTotal: number | null;
-  teachersAssigned: number | null;
   maxError: number | null;
-  maxErrorNoisy: number | null;
-  caseNumber: number | null;
-  solver: string | null;
-  warnings: string[];
 };
 
 function studentLabel(student: ResultStudent): string {
@@ -135,31 +116,15 @@ function groupProjects(projects: ResultProject[]): ResultTeacherGroup[] {
   return [...groups.values()];
 }
 
-function teacherEntityLabel(teacher: ResultTeacher): string {
-  return (
-    teacher.fullname ??
-    teacher.name ??
-    `Преподаватель #${teacher.teacher_id ?? teacher.id ?? "?"}`
-  );
-}
-
 function normalizeResult(
   result: DistributionResponse["result_set"],
 ): NormalizedResult {
   const empty: NormalizedResult = {
     teachers: [],
-    flatProjects: null,
     unassignedStudents: [],
-    unassignedTeachers: [],
     studentsTotal: null,
     studentsAssigned: null,
-    teachersTotal: null,
-    teachersAssigned: null,
     maxError: null,
-    maxErrorNoisy: null,
-    caseNumber: null,
-    solver: null,
-    warnings: [],
   };
 
   if (!result || (typeof result !== "object" && !Array.isArray(result))) {
@@ -196,46 +161,6 @@ function normalizeResult(
     ? (record.projects as ResultProject[])
     : [];
 
-  const isNewFormat = typeof record.case === "number";
-  if (isNewFormat) {
-    return {
-      ...empty,
-      flatProjects: projects,
-      unassignedStudents: Array.isArray(record.unassigned_students)
-        ? (record.unassigned_students as ResultStudent[])
-        : [],
-      unassignedTeachers: Array.isArray(record.unassigned_teachers)
-        ? (record.unassigned_teachers as ResultTeacher[])
-        : [],
-      studentsTotal:
-        typeof record.students_total === "number"
-          ? record.students_total
-          : null,
-      studentsAssigned:
-        typeof record.students_assigned === "number"
-          ? record.students_assigned
-          : null,
-      teachersTotal:
-        typeof record.teachers_total === "number"
-          ? record.teachers_total
-          : null,
-      teachersAssigned:
-        typeof record.teachers_assigned === "number"
-          ? record.teachers_assigned
-          : null,
-      maxError: typeof record.max_error === "number" ? record.max_error : null,
-      maxErrorNoisy:
-        typeof record.max_error_noisy === "number"
-          ? record.max_error_noisy
-          : null,
-      caseNumber: typeof record.case === "number" ? record.case : null,
-      solver: typeof record.solver === "string" ? record.solver : null,
-      warnings: Array.isArray(record.warnings)
-        ? (record.warnings as string[])
-        : [],
-    };
-  }
-
   const teachers = Array.isArray(record.teachers)
     ? (record.teachers as Array<Record<string, unknown>>)
     : [];
@@ -269,22 +194,11 @@ function normalizeResult(
   };
 }
 
-const CASE_LABELS: Record<number, string> = {
-  1: "один проект",
-  2: "минимакс",
-  3: "с обязательным покрытием",
-};
-
-const SOLVER_LABELS: Record<string, string> = {
-  exact: "точный перебор",
-  heuristic: "эвристика",
-};
-
 function StudentName({ student }: { student: ResultStudent }) {
   const label = studentLabel(student);
 
   return (
-    <TextUI variant="desc" span title={label}>
+    <TextUI variant="desc" span title={label} isSelectable>
       {truncateText(label, 34)}
     </TextUI>
   );
@@ -310,7 +224,7 @@ function VariantStudentsGrid({
 
   return (
     <div
-      className="grid grid-flow-col auto-cols-max gap-x-3 gap-y-1 overflow-x-auto pb-1"
+      className="grid grid-flow-col auto-cols-max gap-x-1 gap-y-1 overflow-x-auto pb-1"
       style={{ gridTemplateRows: `repeat(${students.length}, auto)` }}
     >
       {students.map((student, studentIndex) => {
@@ -334,12 +248,44 @@ function VariantStudentsGrid({
           <span
             key={`skill-${slot}-${studentIndex}`}
             title={`${item.skill}: ${formatSkillValue(item.value)}`}
-            className="truncate border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700 w-fit"
+            className="truncate border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700 w-fit select-none"
           >
             {item.skill}: {formatSkillValue(item.value)}
           </span>
         );
       })}
+    </div>
+  );
+}
+
+function VariantSkillsChips({
+  heading,
+  requiredSkills,
+  coveredSkills,
+}: {
+  heading: string;
+  requiredSkills: Array<{ skill: string; value: number }>;
+  coveredSkills: Set<string>;
+}) {
+  return (
+    <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 px-3 py-1.5">
+      <TextUI variant="label" span isSelectable>
+        {heading}
+      </TextUI>
+
+      {requiredSkills.map(({ skill, value }) => (
+        <span
+          key={skill}
+          title={`${skill}: ${formatSkillValue(value)}`}
+          className={
+            coveredSkills.has(skill)
+              ? "border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
+              : "border border-red-200 bg-red-50 px-1 py-0.5 text-xs text-red-900"
+          }
+        >
+          {skill}: {formatSkillValue(value)}
+        </span>
+      ))}
     </div>
   );
 }
@@ -352,67 +298,38 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
     return typeof value === "number" ? [{ skill, value }] : [];
   });
 
-  const coveredSkills = new Set(
-    variants
-      .flatMap((variant) => variant.students ?? [])
-      .flatMap((student) => Object.keys(student.skills ?? {})),
-  );
-
   return (
     <div className="border border-gray-300">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b border-gray-300 bg-gray-50 px-3 py-2">
-        <TextUI variant="normal">{projectLabel(project)}</TextUI>
-
-        <TextUI variant="desc">
-          Навыков:{" "}
-          {
-            requiredSkills.filter(({ skill }) => coveredSkills.has(skill))
-              .length
-          }
-          /{requiredSkills.length}
-          {typeof project.error === "number" && ` - Ошибка: ${project.error}`}
+      <div className="sticky top-4.5 z-20 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border -m-px border-gray-300 bg-gray-50 px-3 py-2">
+        <TextUI variant="normal" isSelectable>
+          {projectLabel(project)}
         </TextUI>
       </div>
 
-      {requiredSkills.length > 0 && (
-        <div className="flex flex-wrap items-center gap-1 border-b border-gray-200 px-3 py-1.5">
-          <TextUI variant="label" span>
-            Навыки проекта:
-          </TextUI>
-
-          {requiredSkills.map(({ skill, value }) => (
-            <span
-              key={skill}
-              title={`${skill}: ${formatSkillValue(value)}`}
-              className={
-                coveredSkills.has(skill)
-                  ? "border border-gray-200 bg-gray-100 px-1 py-0.5 text-xs text-gray-700"
-                  : "border border-red-200 bg-red-50 px-1 py-0.5 text-xs text-red-900"
-              }
-            >
-              {skill}: {formatSkillValue(value)}
-            </span>
-          ))}
-        </div>
-      )}
-
       {variants.length > 0 ? (
         <div className="overflow-x-auto p-2">
-          <div className="flex w-max min-w-full flex-col gap-2">
+          <div className="flex min-w-full flex-col gap-2">
             {variants.map((variant, variantIndex) => {
               const students = variant.students ?? [];
+              const coveredSkills = new Set(
+                students.flatMap((student) =>
+                  Object.keys(student.skills ?? {}),
+                ),
+              );
+              const coveredCount = requiredSkills.filter(({ skill }) =>
+                coveredSkills.has(skill),
+              ).length;
 
               return (
                 <div
                   key={`variant-${variantIndex}`}
                   className="border border-gray-200"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-gray-200 bg-gray-50/60 px-3 py-1.5">
-                    <TextUI variant="label" span>
-                      Вариант {variantIndex + 1} - Ошибка:{" "}
-                      {formatSkillValue(variant.error ?? 0)}
-                    </TextUI>
-                  </div>
+                  <VariantSkillsChips
+                    heading={`Вариант ${variantIndex + 1} - Ошибка: ${formatSkillValue(variant.error ?? 0)} - Навыки ${coveredCount}/${requiredSkills.length}:`}
+                    requiredSkills={requiredSkills}
+                    coveredSkills={coveredSkills}
+                  />
 
                   <div className="px-3 py-2">
                     {students.length > 0 ? (
@@ -421,7 +338,9 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
                         skillColumns={skillColumns}
                       />
                     ) : (
-                      <TextUI variant="desc">Студенты не назначены</TextUI>
+                      <TextUI variant="desc" isSelectable>
+                        Студенты не назначены
+                      </TextUI>
                     )}
                   </div>
                 </div>
@@ -435,183 +354,6 @@ function ProjectResultCard({ project }: { project: ResultProject }) {
         </div>
       )}
     </div>
-  );
-}
-
-function FlatResult({ result }: { result: NormalizedResult }) {
-  const projects = result.flatProjects ?? [];
-
-  return (
-    <>
-      <div className="flex flex-wrap gap-x-6 gap-y-1">
-        {result.caseNumber !== null && (
-          <TextUI variant="desc">
-            Сценарий {result.caseNumber}
-            {CASE_LABELS[result.caseNumber]
-              ? ` (${CASE_LABELS[result.caseNumber]})`
-              : ""}
-          </TextUI>
-        )}
-        {result.solver && (
-          <TextUI variant="desc">
-            Решатель: {SOLVER_LABELS[result.solver] ?? result.solver}
-          </TextUI>
-        )}
-        {result.studentsTotal !== null && (
-          <TextUI variant="desc">
-            Студентов: {result.studentsAssigned ?? 0} из {result.studentsTotal}
-          </TextUI>
-        )}
-        {result.teachersTotal !== null && (
-          <TextUI variant="desc">
-            Преподавателей: {result.teachersAssigned ?? 0} из{" "}
-            {result.teachersTotal}
-          </TextUI>
-        )}
-        {result.maxError !== null && (
-          <TextUI variant="desc">Максимальная ошибка: {result.maxError}</TextUI>
-        )}
-        {result.maxErrorNoisy !== null && (
-          <TextUI variant="desc">
-            Максимальная ошибка с шумом: {result.maxErrorNoisy}
-          </TextUI>
-        )}
-      </div>
-
-      {result.warnings.length > 0 && (
-        <div className="border border-amber-300 bg-amber-50 p-3">
-          {result.warnings.map((warning, index) => (
-            <TextUI key={index} variant="desc">
-              {warning}
-            </TextUI>
-          ))}
-        </div>
-      )}
-
-      <div className="flex flex-col gap-3">
-        {projects.map((project, index) => {
-          // const coverageEntries = Object.entries(project.coverage ?? {});
-          const teachers =
-            project.teachers && project.teachers.length > 0
-              ? project.teachers.map(teacherEntityLabel)
-              : project.teacher_name
-                ? [project.teacher_name]
-                : project.teacher_id != null
-                  ? [`Преподаватель #${project.teacher_id}`]
-                  : [];
-          return (
-            <div
-              key={project.project_id ?? project.id ?? index}
-              className="border border-gray-300 p-4"
-            >
-              <div className="flex items-start justify-between gap-3">
-                <TextUI variant="normal">{projectLabel(project)}</TextUI>
-                <div className="flex gap-3">
-                  {typeof project.sum_d === "number" && (
-                    <TextUI variant="desc">Sum: {project.sum_d}</TextUI>
-                  )}
-                  {typeof project.weighted_sum === "number" && (
-                    <TextUI variant="desc">
-                      Взвешенная: {project.weighted_sum}
-                    </TextUI>
-                  )}
-                  {typeof project.error === "number" && (
-                    <TextUI variant="desc">Ошибка: {project.error}</TextUI>
-                  )}
-                </div>
-              </div>
-
-              <div className="mt-2">
-                <TextUI variant="label" className="mb-1">
-                  Преподаватели ({teachers.length})
-                </TextUI>
-                {teachers.length > 0 ? (
-                  <ul className="list-disc list-inside">
-                    {teachers.map((name, teacherIndex) => (
-                      <li key={teacherIndex}>
-                        <TextUI variant="desc" span>
-                          {name}
-                        </TextUI>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <TextUI variant="desc">Преподаватель не назначен</TextUI>
-                )}
-              </div>
-
-              <div className="mt-2">
-                <TextUI variant="label" className="mb-1">
-                  Студенты ({project.students?.length ?? 0})
-                </TextUI>
-                {project.students && project.students.length > 0 ? (
-                  <ul className="list-disc list-inside">
-                    {project.students.map((student, studentIndex) => (
-                      <li key={studentIndex}>
-                        <StudentName student={student} />
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <TextUI variant="desc">Студенты не назначены</TextUI>
-                )}
-              </div>
-
-              {/* {coverageEntries.length > 0 && (
-                <div className="mt-3">
-                  <TextUI variant="label" className="mb-1">
-                    Покрытие навыков
-                  </TextUI>
-                  <div className="flex flex-wrap gap-1">
-                    {coverageEntries.map(([skill, value]) => (
-                      <span
-                        key={skill}
-                        className="bg-gray-100 border border-gray-200
-                          px-2 py-0.5 text-xs text-gray-700"
-                      >
-                        {skill}: {value}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )} */}
-            </div>
-          );
-        })}
-      </div>
-
-      {result.unassignedStudents.length > 0 && (
-        <div>
-          <TextUI variant="header" className="mb-2">
-            Нераспределённые студенты ({result.unassignedStudents.length})
-          </TextUI>
-          <ul className="list-disc list-inside">
-            {result.unassignedStudents.map((student, index) => (
-              <li key={index}>
-                <StudentName student={student} />
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-
-      {result.unassignedTeachers.length > 0 && (
-        <div>
-          <TextUI variant="header" className="mb-2">
-            Нераспределённые преподаватели ({result.unassignedTeachers.length})
-          </TextUI>
-          <ul className="list-disc list-inside">
-            {result.unassignedTeachers.map((teacher, index) => (
-              <li key={index}>
-                <TextUI variant="desc" span>
-                  {teacherEntityLabel(teacher)}
-                </TextUI>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
-    </>
   );
 }
 
@@ -632,27 +374,17 @@ export const DistributionDetailsModal = ({
         ? normalizeResult(distribution.result_set)
         : {
             teachers: [],
-            flatProjects: null,
             unassignedStudents: [],
-            unassignedTeachers: [],
             studentsTotal: null,
             studentsAssigned: null,
-            teachersTotal: null,
-            teachersAssigned: null,
             maxError: null,
-            maxErrorNoisy: null,
-            caseNumber: null,
-            solver: null,
-            warnings: [],
           },
     [distribution],
   );
 
   const hasResult =
-    result.flatProjects !== null ||
     result.teachers.length > 0 ||
     result.unassignedStudents.length > 0 ||
-    result.unassignedTeachers.length > 0 ||
     result.studentsTotal !== null;
 
   return (
@@ -675,15 +407,16 @@ export const DistributionDetailsModal = ({
                 <TextUI
                   variant="label"
                   className={STATUS_CLASSES[distribution.status]}
+                  isSelectable
                 >
                   {STATUS_LABELS[distribution.status]}
                 </TextUI>
 
-                <TextUI variant="desc">
+                <TextUI variant="desc" isSelectable>
                   Версия модели: {distribution.model_version}
                 </TextUI>
 
-                <TextUI variant="desc">
+                <TextUI variant="desc" isSelectable>
                   Обновлено:{" "}
                   {new Date(distribution.updated_at).toLocaleString("ru-RU")}
                 </TextUI>
@@ -700,37 +433,35 @@ export const DistributionDetailsModal = ({
           {isLoading ? (
             <TextUI variant="desc">Загрузка...</TextUI>
           ) : hasError ? (
-            <TextUI variant="error">
+            <TextUI variant="error" isSelectable>
               Не удалось загрузить результат распределения
             </TextUI>
           ) : !distribution ? null : !hasResult ? (
-            <TextUI variant="desc">
+            <TextUI variant="desc" isSelectable>
               Результат распределения пока отсутствует
             </TextUI>
-          ) : result.flatProjects ? (
-            <FlatResult result={result} />
           ) : (
             <>
               <div className="flex flex-wrap gap-x-6 gap-y-1">
                 {result.studentsTotal !== null && (
-                  <TextUI variant="desc">
+                  <TextUI variant="desc" isSelectable>
                     Студентов всего: {result.studentsTotal}
                   </TextUI>
                 )}
 
                 {result.studentsAssigned !== null && (
-                  <TextUI variant="desc">
+                  <TextUI variant="desc" isSelectable>
                     Распределено: {result.studentsAssigned}
                   </TextUI>
                 )}
 
                 {result.maxError !== null && (
-                  <TextUI variant="desc">
+                  <TextUI variant="desc" isSelectable>
                     Максимальная ошибка: {result.maxError}
                   </TextUI>
                 )}
 
-                <TextUI variant="desc">
+                <TextUI variant="desc" isSelectable>
                   Проектов в результате:{" "}
                   {result.teachers.reduce(
                     (sum, teacher) => sum + teacher.projects.length,
@@ -741,9 +472,16 @@ export const DistributionDetailsModal = ({
 
               {result.teachers.map((teacher) => (
                 <div key={teacher.key}>
-                  <TextUI variant="subtitle" className="mb-1">
-                    {teacher.name}
-                  </TextUI>
+                  <div className="sticky -top-4.5 z-30 flex h-10 items-center border -mx-4 px-4 -my-1 border-gray-300 bg-gray-50 ">
+                    <TextUI
+                      variant="subtitle"
+                      className="truncate"
+                      isSelectable
+                      title={teacher.name}
+                    >
+                      {teacher.name}
+                    </TextUI>
+                  </div>
 
                   <div className="flex flex-col gap-2">
                     {teacher.projects.map((project, index) => (
@@ -758,7 +496,7 @@ export const DistributionDetailsModal = ({
 
               {result.unassignedStudents.length > 0 && (
                 <div>
-                  <TextUI variant="header" className="mb-2">
+                  <TextUI variant="header" className="mb-2" isSelectable>
                     Нераспределённые студенты (
                     {result.unassignedStudents.length})
                   </TextUI>
