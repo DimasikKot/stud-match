@@ -3,6 +3,7 @@ import type {
   DistributionStatusValue,
 } from "@/shared/api/distributions";
 import { ButtonUI } from "./UI/ButtonUI";
+import { IconUI } from "./UI/IconUI";
 import { TextUI } from "./UI/TextUI";
 
 const STATUS_LABELS: Record<DistributionStatusValue, string> = {
@@ -88,16 +89,21 @@ export const DistributionCard = ({
 
       <div className="flex flex-wrap gap-1 mt-3">
         <div className="flex justify-between gap-2 w-full">
-          <ButtonUI variant="link" onClick={() => onEdit(distribution)}>
-            Изменить
+          <ButtonUI
+            variant="icon"
+            tooltip="Изменить"
+            onClick={() => onEdit(distribution)}
+          >
+            <IconUI name="edit" />
           </ButtonUI>
 
           <ButtonUI
-            variant="link"
+            variant="icon"
+            tooltip="Удалить"
             onClick={() => onDelete(distribution)}
             className="text-red-600 hover:text-red-800"
           >
-            Удалить
+            <IconUI name="delete" />
           </ButtonUI>
         </div>
 

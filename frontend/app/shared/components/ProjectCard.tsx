@@ -1,6 +1,7 @@
 import type { ProjectResponse } from "@/shared/api/projects";
 import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 import { ButtonUI } from "./UI/ButtonUI";
+import { IconUI } from "./UI/IconUI";
 import { TextUI } from "./UI/TextUI";
 
 export const ProjectCard = ({
@@ -41,12 +42,21 @@ export const ProjectCard = ({
       </TextUI>
 
       <div className="flex gap-1 justify-between mt-2">
-        <ButtonUI variant="link" onClick={() => onEdit(project)}>
-          Изменить
+        <ButtonUI
+          variant="icon"
+          tooltip="Изменить"
+          onClick={() => onEdit(project)}
+        >
+          <IconUI name="edit" />
         </ButtonUI>
 
-        <ButtonUI variant="link" onClick={() => onDelete(project.id)}>
-          Удалить
+        <ButtonUI
+          variant="icon"
+          tooltip="Удалить"
+          onClick={() => onDelete(project.id)}
+          className="text-red-600 hover:text-red-800"
+        >
+          <IconUI name="delete" />
         </ButtonUI>
       </div>
     </div>

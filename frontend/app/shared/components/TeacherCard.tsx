@@ -1,6 +1,7 @@
 import type { UserResponse } from "@/shared/api/users";
 import { skillsSetToLevels } from "@/shared/utils/skillsSet";
 import { ButtonUI } from "./UI/ButtonUI";
+import { IconUI } from "./UI/IconUI";
 import { TextUI } from "./UI/TextUI";
 
 const ROLE_LABELS: Record<string, string> = {
@@ -53,17 +54,23 @@ export const TeacherCard = ({
       <div className="flex justify-between gap-2 mt-2">
         {isAdmin && (
           <>
-            <ButtonUI variant="link" onClick={() => onEdit(user)}>
-              Изменить
+            <ButtonUI
+              variant="icon"
+              tooltip="Изменить"
+              onClick={() => onEdit(user)}
+            >
+              <IconUI name="edit" />
             </ButtonUI>
 
             {!isFirstAdmin && (
               <ButtonUI
-                variant="link"
+                variant="icon"
+                tooltip="Удалить"
                 onClick={() => onDelete(user)}
                 disabled={isSaving}
+                className="text-red-600 hover:text-red-800"
               >
-                Удалить
+                <IconUI name="delete" />
               </ButtonUI>
             )}
           </>

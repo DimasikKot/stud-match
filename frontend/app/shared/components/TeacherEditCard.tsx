@@ -75,14 +75,6 @@ export const TeacherEditCard = ({
         </div>
       )}
 
-      <SkillsPicker
-        skills={skills}
-        value={form.skillLevels}
-        onChange={(levels) =>
-          setForm((prev) => ({ ...prev, skillLevels: levels }))
-        }
-      />
-
       <div className="flex gap-2">
         <ButtonUI
           onClick={() =>
@@ -103,6 +95,14 @@ export const TeacherEditCard = ({
           Отмена
         </ButtonUI>
       </div>
+
+      <SkillsPicker
+        skills={skills}
+        value={form.skillLevels}
+        onChange={(levels) =>
+          setForm((prev) => ({ ...prev, skillLevels: levels }))
+        }
+      />
     </div>
   );
 };

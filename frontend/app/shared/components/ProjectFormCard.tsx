@@ -139,6 +139,16 @@ export const ProjectFormCard = ({
           </div>
         </div>
 
+        <div className="flex gap-2">
+          <ButtonUI onClick={handleSave} disabled={isSaving} className="flex-1">
+            {isSaving ? "Сохранение..." : "Сохранить"}
+          </ButtonUI>
+
+          <ButtonUI variant="secondary" onClick={onCancel} className="flex-1">
+            Отмена
+          </ButtonUI>
+        </div>
+
         <div>
           <TextUI variant="label">Навыки</TextUI>
 
@@ -149,16 +159,6 @@ export const ProjectFormCard = ({
               setForm((prev) => ({ ...prev, skillLevels: levels }))
             }
           />
-        </div>
-
-        <div className="flex gap-2">
-          <ButtonUI onClick={handleSave} disabled={isSaving} className="flex-1">
-            {isSaving ? "Сохранение..." : "Сохранить"}
-          </ButtonUI>
-
-          <ButtonUI variant="secondary" onClick={onCancel} className="flex-1">
-            Отмена
-          </ButtonUI>
         </div>
       </div>
     </div>
