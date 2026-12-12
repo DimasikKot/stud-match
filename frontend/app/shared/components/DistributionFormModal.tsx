@@ -36,6 +36,7 @@ type SelectionOption = {
   label: string;
   hasEmptyProfile?: boolean;
   isMissing?: boolean;
+  isCurrentUser?: boolean;
   skillsLoader?: () => Promise<Record<string, unknown> | null | undefined>;
 };
 
@@ -127,6 +128,7 @@ function SelectionList({
                   value={selectedIds.includes(option.id)}
                   title={option.label}
                   tooltip={option.label}
+                  color={option.isCurrentUser ? "text-lime-600" : undefined}
                   onClick={() => onToggle(option)}
                   className={` ${
                     option.hasEmptyProfile || option.isMissing
@@ -241,9 +243,30 @@ export const DistributionFormModal = ({
   });
   const teacherOptions = withMissingOptions(
     [
-      ...users.filter((user) => user.role === "admin").map(toTeacherOption),
+      ...(currentUser && users.some((user) => user.id === currentUser.id)
+        ? [
+            {
+              ...toTeacherOption(
+                users.find((user) => user.id === currentUser.id)!,
+              ),
+              isCurrentUser: true,
+            },
+          ]
+        : currentUser
+          ? [
+              {
+                id: currentUser.id,
+                label: currentUser.fullname,
+                isCurrentUser: true,
+                skillsLoader: async () =>
+                  (await fetchUser(currentUser.id)).skills_set ?? null,
+              },
+            ]
+          : []),
       ...sortOptions(
-        users.filter((user) => user.role !== "admin").map(toTeacherOption),
+        users
+          .filter((user) => !(currentUser && user.id === currentUser.id))
+          .map(toTeacherOption),
       ),
     ],
     form.teacherIds,
