@@ -171,6 +171,17 @@ def issue_auth_tokens(user: UserDB, redis: Redis) -> tuple[str, str]:
     return access_token, refresh_token
 
 
+# Атомарно читает и удаляет jti, чтобы параллельные запросы
+# не смогли использовать один refresh токен одновременно
+_CONSUME_JTI_LUA = """
+local value = redis.call('GET', KEYS[1])
+if value then
+    redis.call('DEL', KEYS[1])
+end
+return value
+"""
+
+
 def rotate_auth_tokens(
     db: Session, redis: Redis, refresh_token: str | None
 ) -> tuple[str, str]:
@@ -196,9 +207,10 @@ def rotate_auth_tokens(
             detail="Invalid token payload",
         )
 
-    # Проверяем, что jti существует в Redis (токен не отозван)
-    stored_user_id = redis.get(f"refresh:{jti}")
-    if not stored_user_id or stored_user_id != user_id:
+    # Атомарно забираем jti: повторное использование токена
+    # или параллельный запрос получат 401
+    stored_user_id = redis.eval(_CONSUME_JTI_LUA, 1, f"refresh:{jti}")
+    if stored_user_id != user_id:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Refresh token revoked or reuse detected",
@@ -212,8 +224,6 @@ def rotate_auth_tokens(
             detail="User not found",
         )
 
-    # --- РОТАЦИЯ: удаляем старый jti и создаём новую пару токенов ---
-    redis.delete(f"refresh:{jti}")
     return issue_auth_tokens(user, redis)
 
 
