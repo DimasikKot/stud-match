@@ -11,7 +11,7 @@ def fetch_skills(db: Session) -> list[SkillDB]:
 
 
 def create_skill(db: Session, name: str) -> SkillDB:
-    name = _normalized_skill_name(name)
+    name: str | None = _normalized_skill_name(name)
     if name is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
