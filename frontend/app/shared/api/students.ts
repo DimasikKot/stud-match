@@ -1,4 +1,5 @@
 import api, { errorValidate } from "@/shared/api/axios";
+import type { RustfsObjectStatusValue } from "@/shared/api/rustfsObjects";
 
 export interface StudentResponse {
   id: number;
@@ -14,7 +15,7 @@ export interface StudentFileResponse {
   id: number;
   name: string;
   size: number;
-  status: string;
+  status: RustfsObjectStatusValue;
   zip_id: number;
   feature_set: Record<string, unknown>;
 }

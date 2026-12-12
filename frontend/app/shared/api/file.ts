@@ -11,6 +11,7 @@ export interface FileResponse {
   model_version: string | null;
   zip_id: number;
   student_fullname: string | null;
+  other_student_fullnames: string[];
 }
 
 export interface MessageResponse {

@@ -25,6 +25,7 @@ export interface ZipFileResponse {
   feature_set: Record<string, unknown> | null;
   model_version: string | null;
   student_fullname: string | null;
+  other_student_fullnames: string[];
 }
 
 export interface ZipDetailResponse extends ZipResponse {

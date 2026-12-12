@@ -32,6 +32,7 @@ class RustfsObjectListResponse(BaseModel):
     feature_set: dict[str, Any]
     model_version: str
     updated_at: str
+    student_fullnames: list[str] = []
 
 
 class RustfsObjectListResponseData(BaseModel):
@@ -64,6 +65,7 @@ async def get_rustfs_objects(
                 updated_at=(rustfs_object.updated_at + timedelta(hours=5)).strftime(
                     "%Y-%m-%d %H:%M:%S"
                 ),
+                student_fullnames=rustfs_object.student_fullnames,
             )
             for rustfs_object in rustfs_objects_list
         ],

@@ -2,6 +2,7 @@ import enum
 from datetime import datetime
 from typing import Any
 
+from app.core.database import Base
 from sqlalchemy import (
     TIMESTAMP,
     Enum,
@@ -13,8 +14,6 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from sqlalchemy.sql import func
-
-from app.core.database import Base
 
 
 class UserRole(str, enum.Enum):
@@ -205,6 +204,15 @@ class RustfsObjectDB(Base):
             return name
         return f"{self.object_key}{extension}"
 
+    @property
+    def student_fullnames(self) -> list[str]:
+        names: list[str] = []
+        for file_db in self.files:
+            for student in file_db.students:
+                if student.fullname not in names:
+                    names.append(student.fullname)
+        return names
+
 
 class FileDB(Base):
     __tablename__ = "files"
@@ -240,6 +248,15 @@ class FileDB(Base):
     def student_fullname(self) -> str | None:
         names = [student.fullname for student in self.students]
         return ", ".join(names) if names else None
+
+    @property
+    def other_student_fullnames(self) -> list[str]:
+        own_fullnames = {student.fullname for student in self.students}
+        return [
+            fullname
+            for fullname in self.rustfs_object.student_fullnames
+            if fullname not in own_fullnames
+        ]
 
 
 class StudentDB(Base):

@@ -10,8 +10,11 @@ import { fileTypeColor } from "../utils/fileTypeColor";
 
 type FileCardFile = Pick<
   FileResponse,
-  "id" | "name" | "size" | "status" | "feature_set" | "model_version"
->;
+  "id" | "name" | "size" | "status" | "feature_set"
+> & {
+  student_fullname?: string | null;
+  other_student_fullnames?: string[];
+};
 
 export const FileCard = ({
   file,
@@ -27,6 +30,10 @@ export const FileCard = ({
   className?: string;
 }) => {
   const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
+  const studentNames = [
+    file.student_fullname,
+    ...(file.other_student_fullnames ?? []),
+  ].filter((name): name is string => Boolean(name));
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
@@ -90,6 +97,16 @@ export const FileCard = ({
           />
         </div>
       </div>
+
+      {studentNames.length > 0 && (
+        <TextUI
+          variant="desc"
+          title={studentNames.join(", ")}
+          className="line-clamp-2"
+        >
+          Студенты: {studentNames.join(", ")}
+        </TextUI>
+      )}
 
       {featuresText && featuresText !== "{}" && (
         <TooltipUI content={featuresText} placement="bottom" isJSON>

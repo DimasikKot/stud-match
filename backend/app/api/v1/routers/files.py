@@ -25,6 +25,7 @@ class FileResponse(BaseModel):
     model_version: str
     zip_id: int
     student_fullname: str | None = None
+    other_student_fullnames: list[str] = []
 
 
 class FileListResponse(BaseModel):
@@ -47,6 +48,7 @@ def _file_response(file_db: FileDB) -> FileResponse:
         model_version=rustfs_object.model_version,
         zip_id=file_db.zip_id,
         student_fullname=file_db.student_fullname,
+        other_student_fullnames=file_db.other_student_fullnames,
     )
 
 

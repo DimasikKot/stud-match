@@ -2,7 +2,7 @@ from typing import Any
 from urllib.parse import quote
 
 from app.core.database import SessionLocal
-from app.core.db import FileStatus, RustfsObjectDB
+from app.core.db import FileDB, FileStatus, RustfsObjectDB
 from app.services import kafka as kafka_service
 from fastapi import HTTPException
 from sqlalchemy.orm import Session, selectinload
@@ -56,7 +56,7 @@ def fetch_rustfs_objects(
     query = (
         db.query(RustfsObjectDB)
         .order_by(RustfsObjectDB.model_version.desc())
-        .options(selectinload(RustfsObjectDB.files))
+        .options(selectinload(RustfsObjectDB.files).selectinload(FileDB.students))
     )
 
     if status is not None:

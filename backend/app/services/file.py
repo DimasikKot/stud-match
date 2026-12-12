@@ -256,7 +256,10 @@ def fetch_zip_by_id(db: Session, zip_id: int) -> ZipDB:
         db.query(ZipDB)
         .options(
             selectinload(ZipDB.files).selectinload(FileDB.students),
-            selectinload(ZipDB.files).selectinload(FileDB.rustfs_object),
+            selectinload(ZipDB.files)
+            .selectinload(FileDB.rustfs_object)
+            .selectinload(RustfsObjectDB.files)
+            .selectinload(FileDB.students),
         )
         .filter(ZipDB.id == zip_id)
         .first()
@@ -303,7 +306,9 @@ def fetch_files(db: Session) -> list[FileDB]:
         db.query(FileDB)
         .options(
             selectinload(FileDB.students),
-            selectinload(FileDB.rustfs_object),
+            selectinload(FileDB.rustfs_object)
+            .selectinload(RustfsObjectDB.files)
+            .selectinload(FileDB.students),
         )
         .order_by(FileDB.id.desc())
     )
@@ -318,7 +323,9 @@ def fetch_files_duplicate_hash_and_different_extensions(db: Session) -> list[Fil
         db.query(FileDB)
         .options(
             selectinload(FileDB.students),
-            selectinload(FileDB.rustfs_object),
+            selectinload(FileDB.rustfs_object)
+            .selectinload(RustfsObjectDB.files)
+            .selectinload(FileDB.students),
         )
         .order_by(FileDB.rustfs_object_id)
         .all()

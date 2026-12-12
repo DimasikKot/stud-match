@@ -34,6 +34,7 @@ export interface RustfsObjectResponse {
   feature_set: Record<string, unknown>;
   model_version: string;
   updated_at: string;
+  student_fullnames: string[];
 }
 
 export interface RustfsObjectsResponse {

@@ -42,6 +42,7 @@ class ZipFileResponse(BaseModel):
     feature_set: dict
     model_version: str
     student_fullname: str | None = None
+    other_student_fullnames: list[str] = []
 
 
 class ZipDetailResponse(ZipResponse):
@@ -121,6 +122,7 @@ def get_zip(
                 feature_set=file_db.rustfs_object.feature_set,
                 model_version=file_db.rustfs_object.model_version,
                 student_fullname=file_db.student_fullname,
+                other_student_fullnames=file_db.other_student_fullnames,
             )
             for file_db in zip_record.files
         ],

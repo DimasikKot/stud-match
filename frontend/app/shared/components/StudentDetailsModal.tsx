@@ -134,6 +134,7 @@ export const StudentDetailsModal = ({
                               file={{
                                 id: file.id,
                                 name: file.name,
+                                size: file.size,
                                 status: file.status,
                                 student_fullname: student.fullname,
                                 feature_set: file.feature_set,

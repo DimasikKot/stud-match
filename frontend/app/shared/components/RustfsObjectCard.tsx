@@ -22,6 +22,7 @@ export const RustfsObjectCard = ({
   className?: string;
 }) => {
   const featuresText = file.feature_set ? JSON.stringify(file.feature_set) : "";
+  const studentNames = file.student_fullnames ?? [];
 
   const className = `
         flex flex-col justify-between pb-2 px-1 gap-1
@@ -88,6 +89,16 @@ export const RustfsObjectCard = ({
           />
         </div>
       </div>
+
+      {studentNames.length > 0 && (
+        <TextUI
+          variant="desc"
+          title={studentNames.join(", ")}
+          className="line-clamp-2"
+        >
+          Студенты: {studentNames.join(", ")}
+        </TextUI>
+      )}
 
       {featuresText && featuresText !== "{}" && (
         <TooltipUI content={featuresText} placement="bottom" isJSON>
