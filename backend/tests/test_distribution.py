@@ -4,6 +4,7 @@ from types import SimpleNamespace
 from app.api.v1.routers.distributions import DistributionListItemResponse
 from app.core.db import DistributionStatus
 from app.services.distribution import (
+    _filter_bound_project_teachers,
     _unique_ids,
     normalize_distribution_settings,
 )
@@ -23,6 +24,7 @@ def test_normalize_distribution_settings_defaults():
         "max_projects_per_teacher": 1,
         "algorithm": "matching-v6",
         "unbound_project_ids": [],
+        "bound_project_teacher_ids": {},
     }
     assert normalize_distribution_settings("bad") == normalize_distribution_settings(
         None
@@ -82,6 +84,42 @@ def test_normalize_distribution_settings_unbound_project_ids():
         ]
         == []
     )
+
+
+def test_normalize_distribution_settings_bound_project_teacher_ids():
+    settings = normalize_distribution_settings(
+        {
+            "bound_project_teacher_ids": {
+                "1": 10,
+                2: "20",
+                "bad": 5,
+                3: "x",
+                True: 1,
+                4: True,
+                -1: 2,
+            }
+        }
+    )
+    assert settings["bound_project_teacher_ids"] == {1: 10, 2: 20}
+    assert (
+        normalize_distribution_settings({"bound_project_teacher_ids": "x"})[
+            "bound_project_teacher_ids"
+        ]
+        == {}
+    )
+
+
+def test_filter_bound_project_teachers_keeps_selected():
+    settings = normalize_distribution_settings(
+        {"bound_project_teacher_ids": {1: 10, 2: 20, 3: 10}}
+    )
+    filtered = _filter_bound_project_teachers(settings, [1, 2], [10])
+    assert filtered["bound_project_teacher_ids"] == {1: 10}
+
+
+def test_filter_bound_project_teachers_empty_bindings():
+    settings = normalize_distribution_settings(None)
+    assert _filter_bound_project_teachers(settings, [1], [2]) is settings
 
 
 def test_distribution_list_item_counts_ids():

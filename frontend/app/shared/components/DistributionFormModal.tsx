@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type DragEvent } from "react";
 import toast from "react-hot-toast";
 
 import {
@@ -47,6 +47,7 @@ type DistributionForm = {
   teacherIds: number[];
   algorithm: DistributionAlgorithm;
   unboundProjectIds: number[];
+  boundProjectTeachers: Record<number, number>;
 };
 
 const emptyForm: DistributionForm = {
@@ -56,6 +57,7 @@ const emptyForm: DistributionForm = {
   teacherIds: [],
   algorithm: "matching-v6",
   unboundProjectIds: [],
+  boundProjectTeachers: {},
 };
 
 function formFromDistribution(
@@ -78,6 +80,14 @@ function formFromDistribution(
     unboundProjectIds: [
       ...(distribution.settings_set?.unbound_project_ids ?? []),
     ],
+    boundProjectTeachers: Object.fromEntries(
+      Object.entries(
+        distribution.settings_set?.bound_project_teacher_ids ?? {},
+      ).map(([projectId, teacherId]): [number, number] => [
+        Number(projectId),
+        teacherId,
+      ]),
+    ),
   };
 }
 
@@ -89,7 +99,6 @@ function SelectionList({
   onToggleAll,
   selectAllLabel,
   emptyText,
-  renderExtra,
 }: {
   title: string;
   options: SelectionOption[];
@@ -98,7 +107,6 @@ function SelectionList({
   onToggleAll: () => void;
   selectAllLabel: string;
   emptyText: string;
-  renderExtra?: (option: SelectionOption) => ReactNode;
 }) {
   return (
     <div className="border border-gray-300">
@@ -122,7 +130,6 @@ function SelectionList({
         ) : (
           options.map((option) => (
             <div key={option.id} className="flex items-center">
-              {renderExtra?.(option)}
               <TooltipUI loader={option.skillsLoader} placement="bottom" isJSON>
                 <CheckboxUI
                   value={selectedIds.includes(option.id)}
@@ -276,14 +283,91 @@ export const DistributionFormModal = ({
     toggleId(key, option.id);
   };
 
-  const toggleUnboundProject = (id: number) => {
-    setForm((prev) => ({
-      ...prev,
-      unboundProjectIds: prev.unboundProjectIds.includes(id)
-        ? prev.unboundProjectIds.filter((item) => item !== id)
-        : [...prev.unboundProjectIds, id],
-    }));
+  const assignProject = (projectId: number, teacherId: number | null) => {
+    setForm((prev) => {
+      const boundProjectTeachers = { ...prev.boundProjectTeachers };
+      const unboundProjectIds = prev.unboundProjectIds.filter(
+        (id) => id !== projectId,
+      );
+      if (teacherId === null) {
+        delete boundProjectTeachers[projectId];
+        return {
+          ...prev,
+          boundProjectTeachers,
+          unboundProjectIds: [...unboundProjectIds, projectId],
+        };
+      }
+      if (currentUser && teacherId === currentUser.id) {
+        delete boundProjectTeachers[projectId];
+        return { ...prev, boundProjectTeachers, unboundProjectIds };
+      }
+      boundProjectTeachers[projectId] = teacherId;
+      return { ...prev, boundProjectTeachers, unboundProjectIds };
+    });
   };
+
+  const projectTeacherId = (projectId: number): number | null => {
+    const boundTeacherId = form.boundProjectTeachers[projectId];
+    if (boundTeacherId !== undefined) return boundTeacherId;
+    if (form.unboundProjectIds.includes(projectId)) return null;
+    return currentUser?.id ?? null;
+  };
+
+  const selectedTeacherOptions = teacherOptions.filter((option) =>
+    form.teacherIds.includes(option.id),
+  );
+  const selectedProjectOptions = projectOptions.filter((option) =>
+    form.projectIds.includes(option.id),
+  );
+  const projectsByTeacher = new Map<number, SelectionOption[]>();
+  const unboundProjectOptions: SelectionOption[] = [];
+  const selectedTeacherIds = new Set(selectedTeacherOptions.map((o) => o.id));
+  for (const option of selectedProjectOptions) {
+    const teacherId = projectTeacherId(option.id);
+    if (teacherId !== null && selectedTeacherIds.has(teacherId)) {
+      const list = projectsByTeacher.get(teacherId) ?? [];
+      list.push(option);
+      projectsByTeacher.set(teacherId, list);
+    } else {
+      unboundProjectOptions.push(option);
+    }
+  }
+
+  const handleProjectDrop = (
+    event: DragEvent<HTMLElement>,
+    teacherId: number | null,
+  ) => {
+    event.preventDefault();
+    const rawProjectId = event.dataTransfer.getData("projectId");
+    const projectId = Number(rawProjectId);
+    if (
+      rawProjectId !== "" &&
+      Number.isInteger(projectId) &&
+      form.projectIds.includes(projectId)
+    ) {
+      assignProject(projectId, teacherId);
+    }
+  };
+
+  const dragProps = (projectId: number) => ({
+    draggable: true,
+    onDragStart: (event: DragEvent<HTMLElement>) => {
+      event.dataTransfer.setData("projectId", String(projectId));
+      event.dataTransfer.effectAllowed = "move";
+    },
+  });
+
+  const renderProjectChip = (option: SelectionOption) => (
+    <div
+      key={option.id}
+      {...dragProps(option.id)}
+      className={`border border-gray-300 px-2 py-1 cursor-grab select-none ${
+        option.hasEmptyProfile || option.isMissing ? "text-red-600" : ""
+      }`}
+    >
+      <TextUI variant="desc">{option.label}</TextUI>
+    </div>
+  );
 
   const toggleId = (key: SelectionKey, id: number) => {
     setForm((prev) => {
@@ -335,8 +419,22 @@ export const DistributionFormModal = ({
             : [],
       settings_set: {
         algorithm: form.algorithm,
-        unbound_project_ids: form.unboundProjectIds.filter((id) =>
-          form.projectIds.includes(id),
+        unbound_project_ids: form.unboundProjectIds.filter(
+          (id) =>
+            form.projectIds.includes(id) &&
+            form.boundProjectTeachers[id] === undefined,
+        ),
+        bound_project_teacher_ids: Object.fromEntries(
+          Object.entries(form.boundProjectTeachers)
+            .map(([projectId, teacherId]): [number, number] => [
+              Number(projectId),
+              teacherId,
+            ])
+            .filter(
+              ([projectId, teacherId]) =>
+                form.projectIds.includes(projectId) &&
+                form.teacherIds.includes(teacherId),
+            ),
         ),
       },
     });
@@ -396,18 +494,6 @@ export const DistributionFormModal = ({
             emptyText={
               isOptionsLoading ? "Загрузка..." : "Созданных проектов пока нет"
             }
-            renderExtra={(option) => (
-              <TooltipUI
-                content="Привязан к преподавателю. Снимите галочку, чтобы автоматически подобрать преподавателя из выбранных по навыкам"
-                placement="bottom"
-              >
-                <CheckboxUI
-                  value={!form.unboundProjectIds.includes(option.id)}
-                  onClick={() => toggleUnboundProject(option.id)}
-                  color="text-lime-600"
-                />
-              </TooltipUI>
-            )}
           />
 
           <SelectionList
@@ -423,6 +509,62 @@ export const DistributionFormModal = ({
               isOptionsLoading ? "Загрузка..." : "Преподаватель не загружен"
             }
           />
+        </div>
+
+        <div>
+          <TextUI variant="label">Привязка проектов к преподавателям</TextUI>
+          <TextUI variant="desc">
+            Перетащите проект на преподавателя, чтобы закрепить его за ним, или
+            в зону непривязанных, чтобы преподаватель подбирался автоматически
+          </TextUI>
+          {selectedTeacherOptions.length === 0 ? (
+            <TextUI variant="desc" className="p-2">
+              Выберите хотя бы одного преподавателя
+            </TextUI>
+          ) : (
+            <div className="flex gap-2 flex-wrap">
+              {selectedTeacherOptions.map((teacher) => {
+                const teacherProjects = projectsByTeacher.get(teacher.id) ?? [];
+                return (
+                  <div
+                    key={teacher.id}
+                    className="border border-gray-300 flex-1 min-w-48"
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => handleProjectDrop(event, teacher.id)}
+                  >
+                    <div className="px-3 py-2 border-b border-gray-300">
+                      <TextUI variant="label">{teacher.label}</TextUI>
+                    </div>
+                    <div className="p-2 flex flex-col gap-1 min-h-16">
+                      {teacherProjects.length === 0 ? (
+                        <TextUI variant="desc">Нет проектов</TextUI>
+                      ) : (
+                        teacherProjects.map(renderProjectChip)
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div
+            className="border border-dashed border-gray-400 mt-2"
+            onDragOver={(event) => event.preventDefault()}
+            onDrop={(event) => handleProjectDrop(event, null)}
+          >
+            <div className="px-3 py-2 border-b border-gray-300">
+              <TextUI variant="label">
+                Непривязанные проекты ({unboundProjectOptions.length})
+              </TextUI>
+            </div>
+            <div className="p-2 flex flex-wrap gap-1 min-h-16">
+              {unboundProjectOptions.length === 0 ? (
+                <TextUI variant="desc">Нет непривязанных проектов</TextUI>
+              ) : (
+                unboundProjectOptions.map(renderProjectChip)
+              )}
+            </div>
+          </div>
         </div>
 
         <div>

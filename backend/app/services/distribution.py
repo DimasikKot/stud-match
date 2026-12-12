@@ -19,6 +19,16 @@ def _unique_ids(ids: list[int]) -> list[int]:
     return list(dict.fromkeys(ids))
 
 
+def _non_negative_int(value: Any) -> int | None:
+    if isinstance(value, bool):
+        return None
+    try:
+        parsed = int(value)
+    except (TypeError, ValueError):
+        return None
+    return parsed if parsed >= 0 else None
+
+
 def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
     """Приводит настройки распределения к валидному виду.
 
@@ -61,14 +71,18 @@ def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
     raw_unbound = raw.get("unbound_project_ids")
     if isinstance(raw_unbound, list):
         for value in raw_unbound:
-            if isinstance(value, bool):
-                continue
-            try:
-                parsed = int(value)
-            except (TypeError, ValueError):
-                continue
-            if parsed >= 0 and parsed not in unbound_project_ids:
+            parsed = _non_negative_int(value)
+            if parsed is not None and parsed not in unbound_project_ids:
                 unbound_project_ids.append(parsed)
+
+    bound_project_teacher_ids: dict[int, int] = {}
+    raw_bound = raw.get("bound_project_teacher_ids")
+    if isinstance(raw_bound, dict):
+        for raw_project_id, raw_teacher_id in raw_bound.items():
+            project_id = _non_negative_int(raw_project_id)
+            teacher_id = _non_negative_int(raw_teacher_id)
+            if project_id is not None and teacher_id is not None:
+                bound_project_teacher_ids[project_id] = teacher_id
 
     return {
         "cover_all_students": raw.get("cover_all_students") is True,
@@ -78,7 +92,28 @@ def normalize_distribution_settings(raw: Any) -> dict[str, Any]:
         "max_projects_per_teacher": max_projects,
         "algorithm": algorithm,
         "unbound_project_ids": unbound_project_ids,
+        "bound_project_teacher_ids": bound_project_teacher_ids,
     }
+
+
+def _filter_bound_project_teachers(
+    settings: dict[str, Any],
+    project_ids: list[int],
+    teacher_ids: list[int],
+) -> dict[str, Any]:
+    """Оставляет в настройках только привязки к выбранным проектам
+    и преподавателям."""
+    bindings = settings.get("bound_project_teacher_ids")
+    if not bindings:
+        return settings
+    allowed_projects = set(project_ids)
+    allowed_teachers = set(teacher_ids)
+    settings["bound_project_teacher_ids"] = {
+        project_id: teacher_id
+        for project_id, teacher_id in bindings.items()
+        if project_id in allowed_projects and teacher_id in allowed_teachers
+    }
+    return settings
 
 
 def _validate_student_ids(db: Session, student_ids: list[int]) -> None:
@@ -239,7 +274,11 @@ def create_distribution(
         selected_project_ids=project_ids,
         selected_student_ids=student_ids,
         selected_teacher_ids=teacher_ids,
-        settings_set=normalize_distribution_settings(settings),
+        settings_set=_filter_bound_project_teachers(
+            normalize_distribution_settings(settings),
+            project_ids,
+            teacher_ids,
+        ),
     )
     db.add(distribution)
     db.commit()
@@ -291,7 +330,17 @@ def update_distribution_by_id(
     distribution.selected_student_ids = new_student_ids
     distribution.selected_teacher_ids = new_teacher_ids
     if settings is not None:
-        distribution.settings_set = normalize_distribution_settings(settings)
+        distribution.settings_set = _filter_bound_project_teachers(
+            normalize_distribution_settings(settings),
+            new_project_ids,
+            new_teacher_ids,
+        )
+    elif distribution.settings_set:
+        distribution.settings_set = _filter_bound_project_teachers(
+            normalize_distribution_settings(distribution.settings_set),
+            new_project_ids,
+            new_teacher_ids,
+        )
 
     db.commit()
     db.refresh(distribution)

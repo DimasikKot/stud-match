@@ -4,6 +4,7 @@ import random
 import pytest
 from app.model import (
     _assign_teachers,
+    _bound_project_teacher_ids,
     _candidate_sizes,
     _covered,
     _entity_vector,
@@ -544,3 +545,74 @@ def test_run_distribution_unbound_without_teachers_keeps_owner():
     projects = [_project(100, {"python": 1.0}, user_id=99)]
     result = run_distribution([], [], projects, {"unbound_project_ids": [100]})
     assert result[0]["teacher_id"] == 99
+
+
+def test_bound_project_teacher_ids_parses_settings():
+    assert _bound_project_teacher_ids(None) == {}
+    assert _bound_project_teacher_ids({}) == {}
+    assert _bound_project_teacher_ids({"bound_project_teacher_ids": "x"}) == {}
+    assert _bound_project_teacher_ids(
+        {
+            "bound_project_teacher_ids": {
+                "1": 10,
+                2: "20",
+                "bad": 5,
+                3: "x",
+                True: 1,
+                4: True,
+                -1: 2,
+            }
+        }
+    ) == {1: 10, 2: 20}
+
+
+def test_run_distribution_bound_project_gets_pinned_teacher():
+    students = [_student(1, {"python": 1.0})]
+    teachers = [
+        _teacher(10, {"python": 1.0}),
+        _teacher(20, {"sql": 1.0}),
+    ]
+    projects = [
+        _project(100, {"python": 1.0}, user_id=99, owner_name="Владелец"),
+        _project(101, {"python": 0.5}, user_id=99, owner_name="Владелец"),
+    ]
+    result = run_distribution(
+        students,
+        teachers,
+        projects,
+        {"bound_project_teacher_ids": {100: 20}},
+    )
+    groups = {group["teacher_id"]: group for group in result}
+    assert groups[20]["teacher_name"] == "T20"
+    assert [p["project_id"] for p in groups[20]["projects"]] == [100]
+    assert [p["project_id"] for p in groups[99]["projects"]] == [101]
+
+
+def test_run_distribution_bound_overrides_unbound():
+    teachers = [_teacher(10, {}), _teacher(20, {})]
+    projects = [_project(100, {"python": 1.0}, user_id=99)]
+    result = run_distribution(
+        [],
+        teachers,
+        projects,
+        {
+            "unbound_project_ids": [100],
+            "bound_project_teacher_ids": {100: 20},
+        },
+    )
+    assert result[0]["teacher_id"] == 20
+
+
+def test_run_distribution_bound_to_unselected_teacher_falls_back():
+    teachers = [_teacher(10, {"python": 1.0})]
+    projects = [_project(100, {"python": 1.0}, user_id=99)]
+    result = run_distribution(
+        [],
+        teachers,
+        projects,
+        {
+            "unbound_project_ids": [100],
+            "bound_project_teacher_ids": {100: 77},
+        },
+    )
+    assert result[0]["teacher_id"] == 10

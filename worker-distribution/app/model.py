@@ -18,9 +18,11 @@ matching-v4: дополнительно студент, попавший в лю
 второй без уже занятых студентов, затем третий.
 
 Преподаватель определяется владельцем проекта и может вести несколько
-проектов. Проекты из settings["unbound_project_ids"] отвязываются от
-владельца: преподаватель подбирается из выбранных по близости навыков,
-примерно поровну распределяя проекты между преподавателями.
+проектов. Проекты из settings["bound_project_teacher_ids"] жёстко
+закрепляются за указанным преподавателем из выбранных. Проекты из
+settings["unbound_project_ids"] отвязываются от владельца: преподаватель
+подбирается из выбранных по близости навыков, примерно поровну
+распределяя проекты между преподавателями.
 
 Качество варианта оценивается среднеквадратичным отклонением группового
 вектора покрытия от целевого вектора проекта. При равной ошибке
@@ -343,6 +345,24 @@ def _unbound_project_ids(settings: dict | None) -> set[int]:
     return ids
 
 
+def _bound_project_teacher_ids(settings: dict | None) -> dict[int, int]:
+    raw = (settings or {}).get("bound_project_teacher_ids")
+    if not isinstance(raw, dict):
+        return {}
+    bindings = {}
+    for raw_project_id, raw_teacher_id in raw.items():
+        if isinstance(raw_project_id, bool) or isinstance(raw_teacher_id, bool):
+            continue
+        try:
+            project_id = int(raw_project_id)
+            teacher_id = int(raw_teacher_id)
+        except (TypeError, ValueError):
+            continue
+        if project_id >= 0 and teacher_id >= 0:
+            bindings[project_id] = teacher_id
+    return bindings
+
+
 def _teacher_project_error(project_vector: dict, teacher_vector: dict) -> float:
     attrs = set(project_vector) | set(teacher_vector)
     if not attrs:
@@ -460,10 +480,21 @@ def run_distribution(
         teacher_records.append(record)
 
     unbound_ids = _unbound_project_ids(settings)
+    teachers_by_id = {record["id"]: record for record in teacher_records}
+    bound_assignments = {
+        project_id: teachers_by_id[teacher_id]
+        for project_id, teacher_id in _bound_project_teacher_ids(settings).items()
+        if teacher_id in teachers_by_id
+    }
     unbound_records = [
-        record for record in project_records if record["id"] in unbound_ids
+        record
+        for record in project_records
+        if record["id"] in unbound_ids and record["id"] not in bound_assignments
     ]
-    assignments = _assign_teachers(unbound_records, teacher_records)
+    assignments = {
+        **_assign_teachers(unbound_records, teacher_records),
+        **bound_assignments,
+    }
 
     groups: dict = {}
     group_order: list = []

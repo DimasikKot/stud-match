@@ -36,6 +36,7 @@ export interface DistributionSettings {
   max_projects_per_teacher?: number;
   algorithm?: DistributionAlgorithm;
   unbound_project_ids?: number[];
+  bound_project_teacher_ids?: Record<number, number>;
 }
 
 export interface DistributionResponse {
