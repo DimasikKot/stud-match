@@ -3,6 +3,28 @@ import api, { errorValidate } from "@/shared/api/axios";
 export type DistributionStatusValue =
   "not_started" | "queued" | "distributing" | "distributed" | "failed";
 
+export const DISTRIBUTION_STATUS_LABELS: Record<
+  DistributionStatusValue,
+  string
+> = {
+  not_started: "Не начато",
+  queued: "В очереди",
+  distributing: "Распределяется",
+  distributed: "Распределено",
+  failed: "Ошибка",
+};
+
+export const DISTRIBUTION_STATUS_CLASSES: Record<
+  DistributionStatusValue,
+  string
+> = {
+  not_started: "text-gray-600",
+  queued: "text-blue-700",
+  distributing: "text-amber-600",
+  distributed: "text-green-700",
+  failed: "text-red-600",
+};
+
 export type DistributionAlgorithm =
   "matching-v4" | "matching-v5" | "matching-v6";
 

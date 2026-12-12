@@ -1,0 +1,443 @@
+import { useEffect, useState, type ReactNode } from "react";
+import toast from "react-hot-toast";
+
+import {
+  fetchProject,
+  fetchProjects,
+  type ProjectResponse,
+} from "@/shared/api/projects";
+import {
+  fetchStudent,
+  fetchStudents,
+  type StudentResponse,
+} from "@/shared/api/students";
+import {
+  fetchUser,
+  fetchUsers,
+  type UserListItemResponse,
+  type UserResponse,
+} from "@/shared/api/users";
+import {
+  type DistributionAlgorithm,
+  type DistributionRequest,
+  type DistributionResponse,
+} from "@/shared/api/distributions";
+import { ButtonUI } from "@/shared/components/UI/ButtonUI";
+import { CheckboxUI } from "@/shared/components/UI/CheckboxUI";
+import { InputUI } from "@/shared/components/UI/InputUI";
+import { ModalUI } from "@/shared/components/UI/ModalUI";
+import { TextUI } from "@/shared/components/UI/TextUI";
+import { TooltipUI } from "@/shared/components/UI/TooltipUI";
+
+type SelectionKey = "projectIds" | "studentIds" | "teacherIds";
+
+type SelectionOption = {
+  id: number;
+  label: string;
+  hasEmptyProfile?: boolean;
+  isMissing?: boolean;
+  skillsLoader?: () => Promise<Record<string, unknown> | null | undefined>;
+};
+
+type DistributionForm = {
+  name: string;
+  projectIds: number[];
+  studentIds: number[];
+  teacherIds: number[];
+  algorithm: DistributionAlgorithm;
+  unboundProjectIds: number[];
+};
+
+const emptyForm: DistributionForm = {
+  name: "Новое распределение",
+  projectIds: [],
+  studentIds: [],
+  teacherIds: [],
+  algorithm: "matching-v6",
+  unboundProjectIds: [],
+};
+
+function formFromDistribution(
+  distribution: DistributionResponse | null,
+  currentUser: UserResponse | null,
+): DistributionForm {
+  if (!distribution) {
+    return {
+      ...emptyForm,
+      teacherIds: currentUser ? [currentUser.id] : [],
+    };
+  }
+
+  return {
+    name: distribution.name,
+    projectIds: [...distribution.selected_project_ids],
+    studentIds: [...distribution.selected_student_ids],
+    teacherIds: [...distribution.selected_teacher_ids],
+    algorithm: distribution.settings_set?.algorithm ?? "matching-v6",
+    unboundProjectIds: [
+      ...(distribution.settings_set?.unbound_project_ids ?? []),
+    ],
+  };
+}
+
+function SelectionList({
+  title,
+  options,
+  selectedIds,
+  onToggle,
+  onToggleAll,
+  selectAllLabel,
+  emptyText,
+  renderExtra,
+}: {
+  title: string;
+  options: SelectionOption[];
+  selectedIds: number[];
+  onToggle: (option: SelectionOption) => void;
+  onToggleAll: () => void;
+  selectAllLabel: string;
+  emptyText: string;
+  renderExtra?: (option: SelectionOption) => ReactNode;
+}) {
+  return (
+    <div className="border border-gray-300">
+      <div className="flex items-center justify-between px-3 py-2 border-b border-gray-300">
+        <TextUI variant="label">{title}</TextUI>
+        <div className="flex items-center gap-2">
+          <TextUI variant="desc">
+            Выбрано: {selectedIds.length} из {options.length}
+          </TextUI>
+          <ButtonUI variant="link" onClick={onToggleAll}>
+            {selectAllLabel}
+          </ButtonUI>
+        </div>
+      </div>
+
+      <div className="max-h-90 overflow-y-auto overflow-x-hidden p-2 flex flex-col items-start pb-40">
+        {options.length === 0 ? (
+          <TextUI variant="desc" className="p-2">
+            {emptyText}
+          </TextUI>
+        ) : (
+          options.map((option) => (
+            <div key={option.id} className="flex items-center">
+              {renderExtra?.(option)}
+              <TooltipUI loader={option.skillsLoader} placement="bottom" isJSON>
+                <CheckboxUI
+                  value={selectedIds.includes(option.id)}
+                  title={option.label}
+                  tooltip={option.label}
+                  onClick={() => onToggle(option)}
+                  className={` ${
+                    option.hasEmptyProfile || option.isMissing
+                      ? "text-red-600"
+                      : ""
+                  }`}
+                />
+              </TooltipUI>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
+  );
+}
+
+const sortOptions = (options: SelectionOption[]) => [
+  ...options.filter((option) => !option.hasEmptyProfile),
+  ...options.filter((option) => option.hasEmptyProfile),
+];
+
+const selectableIds = (options: SelectionOption[]) =>
+  options.filter((option) => !option.isMissing).map((o) => o.id);
+
+export const DistributionFormModal = ({
+  distribution,
+  currentUser,
+  isSaving,
+  onSubmit,
+  onClose,
+}: {
+  distribution: DistributionResponse | null;
+  currentUser: UserResponse | null;
+  isSaving: boolean;
+  onSubmit: (payload: DistributionRequest) => void;
+  onClose: () => void;
+}) => {
+  const [form, setForm] = useState<DistributionForm>(() =>
+    formFromDistribution(distribution, currentUser),
+  );
+  const [students, setStudents] = useState<StudentResponse[]>([]);
+  const [projects, setProjects] = useState<ProjectResponse[]>([]);
+  const [users, setUsers] = useState<UserListItemResponse[]>([]);
+  const [isOptionsLoading, setIsOptionsLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+
+    const load = async () => {
+      try {
+        const [studentsResponse, projectsResponse, usersResponse] =
+          await Promise.all([fetchStudents(), fetchProjects(), fetchUsers()]);
+        if (!active) return;
+        setStudents(studentsResponse.data);
+        setProjects(projectsResponse.data);
+        setUsers(usersResponse.data);
+      } catch {
+        // Ошибка уже показана через errorValidate
+      } finally {
+        if (active) setIsOptionsLoading(false);
+      }
+    };
+
+    void load();
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const withMissingOptions = (
+    options: SelectionOption[],
+    selectedIds: number[],
+  ) => {
+    if (!distribution) return options;
+    const knownIds = new Set(options.map((option) => option.id));
+    const missingOptions = selectedIds
+      .filter((id) => !knownIds.has(id))
+      .map((id) => ({ id, label: `ID: ${id}`, isMissing: true }));
+    return [...options, ...missingOptions];
+  };
+
+  const studentOptions = withMissingOptions(
+    sortOptions(
+      students.map((student) => ({
+        id: student.id,
+        label: student.fullname,
+        hasEmptyProfile: student.has_empty_profile,
+        skillsLoader: async () =>
+          (await fetchStudent(student.id)).skills_set ?? null,
+      })),
+    ),
+    form.studentIds,
+  );
+  const projectOptions = withMissingOptions(
+    sortOptions(
+      projects.map((project) => ({
+        id: project.id,
+        label: project.name,
+        hasEmptyProfile: project.has_empty_profile,
+        skillsLoader: async () =>
+          (await fetchProject(project.id)).skills_set ?? null,
+      })),
+    ),
+    form.projectIds,
+  );
+  const toTeacherOption = (user: UserListItemResponse): SelectionOption => ({
+    id: user.id,
+    label: user.fullname,
+    hasEmptyProfile: user.has_empty_profile,
+    skillsLoader: async () => (await fetchUser(user.id)).skills_set ?? null,
+  });
+  const teacherOptions = withMissingOptions(
+    [
+      ...users.filter((user) => user.role === "admin").map(toTeacherOption),
+      ...sortOptions(
+        users.filter((user) => user.role !== "admin").map(toTeacherOption),
+      ),
+    ],
+    form.teacherIds,
+  );
+
+  const toggleOption = (key: SelectionKey, option: SelectionOption) => {
+    toggleId(key, option.id);
+  };
+
+  const toggleUnboundProject = (id: number) => {
+    setForm((prev) => ({
+      ...prev,
+      unboundProjectIds: prev.unboundProjectIds.includes(id)
+        ? prev.unboundProjectIds.filter((item) => item !== id)
+        : [...prev.unboundProjectIds, id],
+    }));
+  };
+
+  const toggleId = (key: SelectionKey, id: number) => {
+    setForm((prev) => {
+      const ids = prev[key];
+      return {
+        ...prev,
+        [key]: ids.includes(id)
+          ? ids.filter((item) => item !== id)
+          : [...ids, id],
+      };
+    });
+  };
+
+  const toggleAllIds = (key: SelectionKey, ids: number[]) => {
+    setForm((prev) => {
+      const allSelected = ids.every((id) => prev[key].includes(id));
+      return {
+        ...prev,
+        [key]: allSelected
+          ? prev[key].filter((id) => !ids.includes(id))
+          : [...new Set([...prev[key], ...ids])],
+      };
+    });
+  };
+
+  const handleSave = () => {
+    if (!form.name.trim()) {
+      toast.error("Введите название распределения");
+      return;
+    }
+    if (form.projectIds.length === 0) {
+      toast.error("Выберите хотя бы один проект");
+      return;
+    }
+    if (form.studentIds.length === 0) {
+      toast.error("Выберите хотя бы одного студента");
+      return;
+    }
+
+    onSubmit({
+      name: form.name.trim(),
+      selected_project_ids: form.projectIds,
+      selected_student_ids: form.studentIds,
+      selected_teacher_ids:
+        form.teacherIds.length > 0
+          ? form.teacherIds
+          : currentUser
+            ? [currentUser.id]
+            : [],
+      settings_set: {
+        algorithm: form.algorithm,
+        unbound_project_ids: form.unboundProjectIds.filter((id) =>
+          form.projectIds.includes(id),
+        ),
+      },
+    });
+  };
+
+  return (
+    <ModalUI
+      title={
+        distribution ? "Редактирование распределения" : "Новое распределение"
+      }
+      onClose={onClose}
+      className="max-w-7xl max-h-[90vh]"
+    >
+      <div className="flex flex-col gap-4 w-full">
+        <div>
+          <TextUI variant="label">Название</TextUI>
+          <InputUI
+            value={form.name}
+            onChange={(event) =>
+              setForm((prev) => ({ ...prev, name: event.target.value }))
+            }
+            placeholder="Название распределения"
+          />
+        </div>
+
+        <div className="flex gap-2">
+          <ButtonUI onClick={handleSave} disabled={isSaving} className="flex-1">
+            {isSaving ? "Сохранение..." : "Сохранить"}
+          </ButtonUI>
+          <ButtonUI variant="secondary" onClick={onClose} className="flex-1">
+            Отмена
+          </ButtonUI>
+        </div>
+
+        <div className="grid grid-cols-3 gap-4 w-full">
+          <SelectionList
+            title="Студенты"
+            options={studentOptions}
+            selectedIds={form.studentIds}
+            onToggle={(option) => toggleOption("studentIds", option)}
+            onToggleAll={() =>
+              toggleAllIds("studentIds", selectableIds(studentOptions))
+            }
+            selectAllLabel="Выбрать всех"
+            emptyText={isOptionsLoading ? "Загрузка..." : "Студентов пока нет"}
+          />
+
+          <SelectionList
+            title="Проекты"
+            options={projectOptions}
+            selectedIds={form.projectIds}
+            onToggle={(option) => toggleOption("projectIds", option)}
+            onToggleAll={() =>
+              toggleAllIds("projectIds", selectableIds(projectOptions))
+            }
+            selectAllLabel="Выбрать все"
+            emptyText={
+              isOptionsLoading ? "Загрузка..." : "Созданных проектов пока нет"
+            }
+            renderExtra={(option) => (
+              <TooltipUI
+                content="Привязан к преподавателю. Снимите галочку, чтобы автоматически подобрать преподавателя из выбранных по навыкам"
+                placement="bottom"
+              >
+                <CheckboxUI
+                  value={!form.unboundProjectIds.includes(option.id)}
+                  onClick={() => toggleUnboundProject(option.id)}
+                  color="text-lime-600"
+                />
+              </TooltipUI>
+            )}
+          />
+
+          <SelectionList
+            title="Преподаватели"
+            options={teacherOptions}
+            selectedIds={form.teacherIds}
+            onToggle={(option) => toggleOption("teacherIds", option)}
+            onToggleAll={() =>
+              toggleAllIds("teacherIds", selectableIds(teacherOptions))
+            }
+            selectAllLabel="Выбрать всех"
+            emptyText={
+              isOptionsLoading ? "Загрузка..." : "Преподаватель не загружен"
+            }
+          />
+        </div>
+
+        <div>
+          <TextUI variant="label">Алгоритм распределения</TextUI>
+          <div className="grid grid-cols-3 gap-2">
+            <ButtonUI
+              variant={
+                form.algorithm === "matching-v6" ? "primary" : "secondary"
+              }
+              onClick={() =>
+                setForm((prev) => ({ ...prev, algorithm: "matching-v6" }))
+              }
+            >
+              v6: уникальность по вариантам
+            </ButtonUI>
+            <ButtonUI
+              variant={
+                form.algorithm === "matching-v5" ? "primary" : "secondary"
+              }
+              onClick={() =>
+                setForm((prev) => ({ ...prev, algorithm: "matching-v5" }))
+              }
+            >
+              v5: уникальность внутри проекта
+            </ButtonUI>
+            <ButtonUI
+              variant={
+                form.algorithm === "matching-v4" ? "primary" : "secondary"
+              }
+              onClick={() =>
+                setForm((prev) => ({ ...prev, algorithm: "matching-v4" }))
+              }
+            >
+              v4: глобально уникальные
+            </ButtonUI>
+          </div>
+        </div>
+      </div>
+    </ModalUI>
+  );
+};

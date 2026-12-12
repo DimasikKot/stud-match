@@ -1,8 +1,9 @@
 import { useMemo } from "react";
 
-import type {
-  DistributionResponse,
-  DistributionStatusValue,
+import {
+  DISTRIBUTION_STATUS_CLASSES,
+  DISTRIBUTION_STATUS_LABELS,
+  type DistributionResponse,
 } from "@/shared/api/distributions";
 import { ButtonUI } from "@/shared/components/UI/ButtonUI";
 import { IconUI } from "@/shared/components/UI/IconUI";
@@ -12,22 +13,6 @@ import {
   projectSkillColumns,
   truncateText,
 } from "@/shared/utils/skillsSet";
-
-const STATUS_LABELS: Record<DistributionStatusValue, string> = {
-  not_started: "Не начато",
-  queued: "В очереди",
-  distributing: "Распределяется",
-  distributed: "Распределено",
-  failed: "Ошибка",
-};
-
-const STATUS_CLASSES: Record<DistributionStatusValue, string> = {
-  not_started: "text-gray-600",
-  queued: "text-blue-700",
-  distributing: "text-amber-600",
-  distributed: "text-green-700",
-  failed: "text-red-600",
-};
 
 type ResultStudent = {
   student_id?: number;
@@ -406,10 +391,10 @@ export const DistributionDetailsModal = ({
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                 <TextUI
                   variant="label"
-                  className={STATUS_CLASSES[distribution.status]}
+                  className={DISTRIBUTION_STATUS_CLASSES[distribution.status]}
                   isSelectable
                 >
-                  {STATUS_LABELS[distribution.status]}
+                  {DISTRIBUTION_STATUS_LABELS[distribution.status]}
                 </TextUI>
 
                 <TextUI variant="desc" isSelectable>
