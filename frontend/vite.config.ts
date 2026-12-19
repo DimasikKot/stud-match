@@ -10,7 +10,7 @@ export default defineConfig({
     host: true, // Важно для Docker
     port: 5100,
     allowedHosts: ["stud-match.mooo.com", "localhost"],
-    open: true,
+    open: false,
     watch: { usePolling: true }, // Для корректного отслеживания изменений в контейнере
   },
   resolve: {
