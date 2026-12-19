@@ -252,7 +252,11 @@ services:
     image: nginx:alpine
     restart: unless-stopped
     healthcheck:
-      test: ["CMD-SHELL", "curl -fk https://localhost:443/ || exit 1"]
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fk https://localhost:443/backend/api/v1/healths/backend || exit 1",
+        ]
       interval: 30s
       timeout: 10s
       retries: 3
