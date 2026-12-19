@@ -387,7 +387,7 @@ jobs:
               $COMPOSE up -d
             fi
 
-            docker system prune --volumes --force
+            # docker system prune --volumes --force
             echo "=== DEPLOY DONE ==="
         env:
           FRONTEND_BUILD: ${{ needs.detect-changes.outputs.frontend_build }}
