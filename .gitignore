@@ -52,3 +52,7 @@ worker-features-mbart/model_rar/
 worker-features-mbart/model_unarchived/
 scripts/
 backend/.coverage
+monitoring/prometheus-data/wal/00000000
+monitoring/prometheus-data/lock
+monitoring/prometheus-data/queries.active
+monitoring/prometheus-data/chunks_head/000001
