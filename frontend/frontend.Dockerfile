@@ -1,5 +1,8 @@
 # Используем Node.js
-FROM node:24-slim
+FROM node:26.15.1-slim
+
+# Обновляем системные пакеты для закрытия известных уязвимостей
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 # Устанавливаем рабочую директорию
 WORKDIR /app

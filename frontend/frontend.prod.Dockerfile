@@ -2,7 +2,11 @@
 # Статика собирается внутри образа, раздача через vite preview на порту 5100
 # Для локальной разработки с hot reload используется frontend.Dockerfile
 
-FROM node:24-slim AS build
+FROM node:26.15.1-slim AS build
+
+# Обновляем системные пакеты для закрытия известных уязвимостей
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 
 ARG VITE_BACKEND_URL
@@ -14,7 +18,11 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:24-slim
+FROM node:26.15.1-slim
+
+# Обновляем системные пакеты для закрытия известных уязвимостей
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+
 WORKDIR /app
 ENV NODE_ENV=production
 
