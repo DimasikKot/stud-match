@@ -34,7 +34,7 @@ services:
     container_name: sm-backend
     build:
       context: ./backend # Папка, содержащая файлы контейнера
-      dockerfile: backend.Dockerfile
+      dockerfile: backend.prod.Dockerfile
     pull_policy: never
     restart: unless-stopped
     healthcheck:

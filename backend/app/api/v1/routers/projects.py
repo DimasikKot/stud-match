@@ -64,7 +64,7 @@ class CreateProjectResponse(BaseModel):
 
 
 @router.post("/", response_model=CreateProjectResponse)
-async def post_create_project(
+def post_create_project(
     project: CreateProjectRequest,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
@@ -95,7 +95,7 @@ class GetListProjectsResponse(BaseModel):
 
 
 @router.get("/", response_model=GetListProjectsResponse)
-async def get_list_projects(
+def get_list_projects(
     sort: SortType | None = Query(
         None,
         description="Сортировка: name_asc, name_desc, updated_at_asc, updated_at_desc",
@@ -137,7 +137,7 @@ class GetProjectResponse(BaseModel):
 
 
 @router.get("/{project_id}", response_model=GetProjectResponse)
-async def get_project(
+def get_project(
     project_id: int,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
@@ -163,7 +163,7 @@ class PatchProjectResponse(CreateProjectResponse):
 
 
 @router.patch("/{project_id}", response_model=PatchProjectResponse)
-async def patch_update_project(
+def patch_update_project(
     project_id: int,
     projectrequest: PatchProjectRequest,
     db: Session = Depends(get_db),
@@ -190,7 +190,7 @@ class GetEchoResponse(BaseModel):
 
 
 @router.delete("/{project_id}", response_model=GetEchoResponse)
-async def delete_project(
+def delete_project(
     project_id: int,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),

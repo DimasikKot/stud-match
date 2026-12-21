@@ -57,7 +57,7 @@ class CreateStudentResponse(BaseModel):
 @router.post(
     "/", response_model=CreateStudentResponse, dependencies=[Depends(require_admin)]
 )
-async def create_student(
+def create_student(
     student: CreateStudentRequest,
     db: Session = Depends(get_db),
 ):
@@ -94,7 +94,7 @@ def _list_student_response(student) -> GetListStudentResponse:
     response_model=GetListStudentsResponse,
     dependencies=[Depends(get_current_user)],
 )
-async def get_all_students(
+def get_all_students(
     sort: SortType | None = Query(
         None,
         description="Сортировка: fullname_asc, fullname_desc",
@@ -117,7 +117,7 @@ async def get_all_students(
     response_model=GetListStudentsResponse,
     dependencies=[Depends(require_admin)],
 )
-async def create_student_profiles(
+def create_student_profiles(
     db: Session = Depends(get_db),
 ):
     create_student_profiles_in_db(db=db)
@@ -159,7 +159,7 @@ class GetStudentResponse(BaseModel):
     response_model=GetStudentResponse,
     dependencies=[Depends(get_current_user)],
 )
-async def get_student(
+def get_student(
     student_id: int,
     db: Session = Depends(get_db),
 ):
@@ -205,7 +205,7 @@ class UpdateStudentResponse(CreateStudentResponse):
     response_model=UpdateStudentResponse,
     dependencies=[Depends(require_admin)],
 )
-async def update_student(
+def update_student(
     student_id: int,
     student: UpdateStudentRequest,
     db: Session = Depends(get_db),
@@ -230,7 +230,7 @@ class GetEchoResponse(BaseModel):
     response_model=GetEchoResponse,
     dependencies=[Depends(require_admin)],
 )
-async def delete_student(
+def delete_student(
     student_id: int,
     db: Session = Depends(get_db),
 ):

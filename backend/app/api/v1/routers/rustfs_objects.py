@@ -43,7 +43,7 @@ class RustfsObjectListResponseData(BaseModel):
 
 
 @router.get("/")
-async def get_rustfs_objects(
+def get_rustfs_objects(
     status: FileStatus | None = None,
     details: bool = False,
     db: Session = Depends(get_db),
@@ -89,7 +89,7 @@ class RustfsObjectFeaturesResponse(BaseModel):
     "/{rustfs_object_id}/features",
     response_model=RustfsObjectFeaturesResponse,
 )
-async def get_rustfs_object_features(
+def get_rustfs_object_features(
     rustfs_object_id: int,
     db: Session = Depends(get_db),
 ):
@@ -188,7 +188,7 @@ def queue_feature_extraction(
     response_model=MessageResponse,
     dependencies=[Depends(require_admin)],
 )
-async def reset_features(
+def reset_features(
     status: FileStatus = FileStatus.EXTRACTED,
     db: Session = Depends(get_db),
 ):
@@ -225,7 +225,7 @@ async def get_rustfs_object_content(
 
 
 @worker_router.get("/rustfs-objects/{rustfs_object_id}")
-async def update_rustfs_object_status(
+def update_rustfs_object_status(
     rustfs_object_id: int,
     db: Session = Depends(get_db),
 ):
@@ -247,7 +247,7 @@ async def update_rustfs_object_status(
     "/rustfs-objects/{rustfs_object_id}/result",
     response_model=MessageResponse,
 )
-async def apply_feature_result_endpoint(
+def apply_feature_result_endpoint(
     rustfs_object_id: int,
     payload: dict[str, Any],
 ):

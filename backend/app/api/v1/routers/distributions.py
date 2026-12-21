@@ -111,7 +111,7 @@ class MessageResponse(BaseModel):
 
 
 @router.post("/", response_model=DistributionResponse)
-async def create_distribution(
+def create_distribution(
     request: DistributionRequest,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
@@ -129,7 +129,7 @@ async def create_distribution(
 
 
 @router.get("/", response_model=DistributionListResponse)
-async def get_distributions(
+def get_distributions(
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
 ):
@@ -146,7 +146,7 @@ async def get_distributions(
 
 
 @router.get("/{distribution_id}", response_model=DistributionResponse)
-async def get_distribution(
+def get_distribution(
     distribution_id: int,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
@@ -160,7 +160,7 @@ async def get_distribution(
 
 
 @router.patch("/{distribution_id}", response_model=DistributionResponse)
-async def update_distribution(
+def update_distribution(
     distribution_id: int,
     request: UpdateDistributionRequest,
     db: Session = Depends(get_db),
@@ -180,7 +180,7 @@ async def update_distribution(
 
 
 @router.delete("/{distribution_id}", response_model=MessageResponse)
-async def delete_distribution(
+def delete_distribution(
     distribution_id: int,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),
@@ -220,7 +220,7 @@ class DistributionEntitiesResponse(BaseModel):
     "/{distribution_id}/entities",
     response_model=DistributionEntitiesResponse,
 )
-async def get_distribution_entities(
+def get_distribution_entities(
     distribution_id: int,
     db: Session = Depends(get_db),
 ):
@@ -238,7 +238,7 @@ async def get_distribution_entities(
     "/{distribution_id}/result",
     response_model=MessageResponse,
 )
-async def apply_distribution_result_endpoint(
+def apply_distribution_result_endpoint(
     distribution_id: int,
     payload: dict[str, Any],
 ):
@@ -250,7 +250,7 @@ async def apply_distribution_result_endpoint(
 
 
 @router.post("/{distribution_id}/run", response_model=DistributionResponse)
-async def run_distribution(
+def run_distribution(
     distribution_id: int,
     db: Session = Depends(get_db),
     user: UserDB = Depends(get_current_user),

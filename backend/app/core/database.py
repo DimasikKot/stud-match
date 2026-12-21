@@ -4,7 +4,11 @@ from sqlalchemy.orm import declarative_base, sessionmaker
 
 # Основная БД
 engine: Engine = create_engine(
-    settings.DATABASE_URL, pool_pre_ping=True, pool_recycle=300
+    settings.DATABASE_URL,
+    pool_pre_ping=True,
+    pool_recycle=300,
+    pool_size=10,
+    max_overflow=30,
 )
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 Base = declarative_base()
