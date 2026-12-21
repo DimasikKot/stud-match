@@ -302,3 +302,116 @@ docker compose -f gtx1650ti.docker-compose.yaml up -d --build
 ### Сетевая безопасность
 
 SASL_SSL защищает аутентификацию и шифрует трафик, но порт Kafka всё равно не стоит открывать всему интернету. Ограничьте `KAFKA_SSL_PORT` firewall'ом по IP воркеров или выведите воркеров в VPN/Tailscale/WireGuard.
+
+# Grafana + prometeus
+
+Разберу по шагам, что делать и как проверить, что всё работает.
+
+## Шаг 1. Поднять мониторинг на RPi5
+
+На самой малинке, в папке проекта:
+
+```bash
+git pull   # чтобы подтянулись новые файлы
+docker compose -f s.monitoring.docker-compose.yaml up -d
+```
+
+Проверки:
+
+```bash
+# контейнеры запущены
+docker ps | grep sm-
+
+# prometheus отвечает
+curl http://localhost:9090/-/healthy
+# ожидаем "Prometheus is Healthy."
+
+# node-exporter отдаёт метрики
+curl http://localhost:9100/metrics | head
+# должен быть поток строк вида node_cpu_seconds_total...
+```
+
+## Шаг 2. Проверить, что Prometheus видит цели
+
+Открой в браузере `http://<IP-RPI5>:9090/targets`. Там два job'а:
+
+- `node-exporter` — должен быть **UP**
+- `cadvisor` — будет **DOWN**, пока не включишь профиль (это нормально, либо включи `--profile cadvisor`, либо игнорируй)
+- `prometheus` — UP
+
+Если node-exporter DOWN — смотри `docker logs sm-node-exporter`.
+
+## Шаг 3. Grafana на твоей Windows-машине
+
+```powershell
+docker run -d --name grafana -p 3000:3000 grafana/grafana:latest
+```
+
+Открой http://localhost:3000 → `admin` / `admin`.
+
+1. **Connections → Data sources → Add data source → Prometheus**
+2. Server URL: `http://<IP-RPI5>:9090` → **Save & test** (должно быть зелёное "Data source is working")
+3. **Dashboards → New → Import** → введи ID `1860` (Node Exporter Full) → выбери Prometheus datasource
+
+Проверка: на дашборде сразу должны пойти графики CPU%, памяти, сети, диска RPi5. Если пусто — подожди 30–60 сек (scrape_interval 15s) и проверь, что в Prometheus targets UP.
+
+## Шаг 4. Нагрузочный тест k6
+
+Сначала убедись, что приложение живо:
+
+```powershell
+curl https://stud-match.mooo.com/backend/api/v1/healths/backend
+```
+
+Установи k6: `winget install k6` (или используй docker-вариант ниже).
+
+Через Docker без установки:
+
+```bash
+docker run --rm -i -e K6_ADMIN_EMAIL -e K6_ADMIN_PASSWORD -e VUS_AUTH=20 -v "${PWD}/scripts/k6:/scripts" grafana/k6 run /scripts/studmatch.js
+```
+
+Или через PowerShell:
+
+```powershell
+$env:K6_ADMIN_EMAIL="admin@stud-match.ru"
+$env:K6_ADMIN_PASSWORD="пароль_из_.env"
+$env:VUS_PUBLIC=5
+$env:VUS_AUTH=10
+$env:STAGE_DURATION="2m"
+
+k6 run scripts\k6\studmatch.js
+```
+
+Что увидишь в консоли k6:
+
+```
+http_req_duration........... avg=... min=... med=... max=... p(90)=... p(95)=...
+http_req_failed............. 0.00%
+http_reqs................... N
+```
+
+- `http_req_duration p(95)` — 95% запросов быстрее этого времени
+- `http_req_failed` — доля ошибок, threshold требует <1%
+- в конце `checks................ 98%` — доля прошедших проверок
+
+## Шаг 5. Смотреть на Grafana во время теста
+
+Пока k6 работает, держи открытым дашборд Node Exporter Full:
+
+- **CPU usage** — загрузка ядер Cortex-A76, при VUS_AUTH=10 увидишь реальную нагрузку
+- **Memory** — потребление RAM (на RPi5 8GB, контейнеры уже едят ~4–5G лимитами)
+- Если включил cadvisor — дашборд по контейнерам покажет, кто именно жрёт: `sm-backend`, `sm-postgres`, `sm-kafka` и т.д.
+
+## Как понять результат
+
+| Симптом                                     | Что значит                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------ |
+| `http_req_failed` растёт, p95 улетает вверх | RPi5 не тянет — смотри в Grafana, упёрся в CPU или память                |
+| p95 растёт, но CPU низкий                   | Узкое место — БД/Redis/Kafka, смотри `docker stats`                      |
+| Всё ок при 10 VU                            | Поднимай `VUS_AUTH` до 20/50 и повторяй                                  |
+| `login failed` в логе k6                    | Неверные креды — проверь `ADMIN_EMAIL`/`ADMIN_PASSWORD` в `.env` на RPi5 |
+
+Совет: начни с малого (`VUS_AUTH=5`, `STAGE_DURATION="1m"`), убедись что работает, потом наращивай.
+
+Если что-то не заводится — скинь вывод `docker ps` и `curl http://<IP>:9090/targets`, разберём.
