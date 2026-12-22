@@ -57,3 +57,8 @@ monitoring/prometheus-data/lock
 monitoring/prometheus-data/queries.active
 monitoring/prometheus-data/chunks_head/000001
 k6/results*/
+
+# Playwright
+frontend/playwright-report/
+frontend/test-results/
+frontend/blob-report/
