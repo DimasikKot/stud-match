@@ -19,14 +19,7 @@ from app.core.db import (
 from app.services import file as file_service
 from fastapi import HTTPException
 from sqlalchemy import literal_column, select
-from sqlalchemy.dialects.postgresql import JSONB
-from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.sql.elements import Label
-
-
-@compiles(JSONB, "sqlite")
-def _compile_jsonb_sqlite(type_, compiler, **kw):
-    return "JSON"
 
 
 def make_zip_bytes(entries):

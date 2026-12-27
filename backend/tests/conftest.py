@@ -1,4 +1,8 @@
 import os
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 # Дефолты нужны только чтобы модули приложения создавали клиенты
 # (SQLAlchemy engine, boto3 s3) без реального подключения к инфраструктуре.
